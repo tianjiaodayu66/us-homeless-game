@@ -346,8 +346,13 @@ body{background:#0c1322;padding-bottom:calc(84px + env(safe-area-inset-bottom));
 "use strict";
 var $=function(id){return document.getElementById(id)};
 var LS={cfg:"ushg_config",slots:"ushg_slots",cur:"ushg_current_slot",prompts:"ushg_prompts"};
-function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var _fileCache={};
+function load(k,d){try{if(window.AndroidSave){if(!(k in _fileCache))_fileCache[k]=AndroidSave.load(k);var fv=_fileCache[k];if(fv)return JSON.parse(fv)}}catch(e){}
+ try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){var s=JSON.stringify(v);try{localStorage.setItem(k,s)}catch(e){}
+ try{if(window.AndroidSave){_fileCache[k]=s;AndroidSave.save(k,s)}}catch(e){}}
+function removeSave(k){try{localStorage.removeItem(k)}catch(e){}delete _fileCache[k];
+ try{if(window.AndroidSave)AndroidSave.remove(k)}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showMsg(el,text,kind){el.className="msg "+(kind||"info");el.textContent=text}
 function hideMsg(el){el.className="msg";el.textContent=""}
@@ -1129,7 +1134,7 @@ $("fileImport").addEventListener("change",function(){
 });
 $("btnWipe").addEventListener("click",function(){
  if(!confirm("确定清空全部本地数据（配置、提示词、所有存档）吗？"))return;
- Object.keys(LS).forEach(function(k){localStorage.removeItem(LS[k])});
+ Object.keys(LS).forEach(function(k){removeSave(LS[k])});
  location.reload();
 });
 
