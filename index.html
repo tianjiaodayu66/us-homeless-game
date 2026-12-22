@@ -36,7 +36,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .msg.info{display:block;background:#33270f;color:var(--amber2);border:1px solid var(--amber)}
 .view{display:none}.view.on{display:block}
 .pfgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.pfgrid .full{grid-column:1/-1}.pfsummary{line-height:1.8;font-size:14px;opacity:.92;margin:8px 0 4px}
-.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.ring.warn{border-color:#c1271b}.ring.warn .fgc{stroke:#c1271b}.ring.warn .num{color:#c1271b}
 .ring{text-align:center;background:#182842;border:1px solid var(--line);border-radius:8px;padding:10px 2px 8px}
 .ring svg{width:50px;height:50px;transform:rotate(-90deg)}
 .ring .bgc{fill:none;stroke:#2c3d5f;stroke-width:6}.ring .fgc{fill:none;stroke:var(--amber);stroke-width:6;stroke-linecap:round}
@@ -582,12 +582,13 @@ function itemIcon(name){for(var i=0;i<ITEM_ICONS.length;i++)if(ITEM_ICONS[i][0].
 function toast(html,cls){var box=$("toasts");if(!box)return;var d=document.createElement("div");
  d.className="toast "+(cls||"");d.innerHTML=html;box.appendChild(d);
  setTimeout(function(){d.classList.add("out");setTimeout(function(){d.remove()},220)},2600)}
-function statSnapshot(){var s=state.stats;return{health:s.health,hunger:s.hunger,mind:s.mind,money:s.money,fame:s.fame,day:state.day}}
-function statPopups(before){if(!before)return;var names={health:"生命",hunger:"饱腹",mind:"精神",money:"金钱",fame:"声望",day:"天数"};
- ["health","hunger","mind","fame"].forEach(function(k){var d=Math.round(state.stats[k]-before[k]);
-  if(d)toast(names[k]+" <b>"+(d>0?"+":"")+d+"</b>",d>0?"up":"down")});
- var md=Math.round((state.stats.money-before.money)*100)/100;
- if(md){toast("金钱 <b>"+(md>0?"+$":"-$")+Math.abs(md).toFixed(2)+"</b>",md>0?"up":"down");if(md>0)sfx("coin")}
+function statSnapshot(){ensureStats(state);var s=state.stats;return{cash:s.cash,hunger:s.hunger,thirst:s.thirst,fatigue:s.fatigue,health:s.health,spirit:s.spirit,warmth:s.warmth,dirtiness:s.dirtiness,legalRisk:s.legalRisk,charm:s.charm,fame:s.fame,day:state.day}}
+function statPopups(before){if(!before)return;ensureStats(state);var names={hunger:"饥饿",thirst:"口渴",fatigue:"疲惫",health:"健康",spirit:"精神",warmth:"保暖度",dirtiness:"污秽度",legalRisk:"法律风险",charm:"魅力",fame:"声望"};
+ var bad={hunger:1,thirst:1,fatigue:1,dirtiness:1,legalRisk:1};
+ ["hunger","thirst","fatigue","health","spirit","warmth","dirtiness","legalRisk","charm","fame"].forEach(function(k){if(before[k]==null)return;var d=Math.round(state.stats[k]-before[k]);
+  if(d)toast(names[k]+" <b>"+(d>0?"+":"")+d+"</b>",(bad[k]?d<0:d>0)?"up":"down")});
+ var md=Math.round((state.stats.cash-(before.cash!=null?before.cash:before.money||0))*100)/100;
+ if(md){toast("现金 <b>"+(md>0?"+$":"-$")+Math.abs(md).toFixed(2)+"</b>",md>0?"up":"down");if(md>0)sfx("coin")}
  if(state.day!==before.day)toast("日子推进到 <b>第 "+state.day+" 天</b>","");
 }
 function choiceCosts(c){var out=[];var m;
@@ -606,10 +607,10 @@ var DEFAULT_SYSTEM=[
 "你是《美国流浪汉模拟》的叙事引擎。用中文叙述，写实、接地气，像真实生活记录，不要AI腔，不要空泛抒情，不要反复使用旧伤、旧背包、洗得发白之类的套路描写。",
 "玩家扮演一名在美国街头求生的流浪者。开局在洛杉矶市中心外围的帐篷区。世界按真实美国运转：救济站、食物银行、庇护所规则、警察驱赶、零工市场、天气、物价、街头人情与危险都要可信；NPC说话像真人，有各自的脾气和目的，人物外貌描写具体、有辨识度。",
 "每回合推进一小段时间，写清发生了什么、环境细节和人物反应，然后给出3到4个具体可执行的行动选项，编号列出。不要替玩家做重大决定，不要强推剧情。",
-"数值要随剧情合理变化：挨饿掉饱腹、受伤掉生命、赚钱加金钱、做好事或出名加声望。金钱单位美元。",
+"人物属性面板数值（除现金外均为0到100）：现金cash（美元）、饥饿hunger、口渴thirst、疲惫fatigue、健康health、精神spirit、保暖度warmth、污秽度dirtiness、法律风险legalRisk、魅力charm。饥饿、口渴、疲惫、污秽度、法律风险越高越糟；健康、精神、保暖度、魅力越高越好。数值随剧情合理变化：没吃饭饥饿升、没喝水口渴升、熬夜赶路疲惫升、受伤生病健康降、受挫孤独精神降、受冻保暖度降、久不洗澡污秽度升、违法被盯上法律风险升、收拾干净言谈得体魅力升；吃饭喝水休息洗澡取暖则相应回落或回升。",
 "每回合回复末尾附一个JSON代码块（```json ... ```），字段示例：",
-'{"day":1,"location":"洛杉矶 · 斯基德罗贫民区外围","stats":{"health":82,"hunger":55,"mind":70,"money":12.5,"fame":3},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"profile":{"weight":"66公斤","healthNotes":"左膝旧伤，阴天发酸"},"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
-"stats为当前绝对值；inventory与characters只在变化时给出完整列表；profile是玩家主角的个人面板，只在身份信息变化时给出变化的字段（name名字、age年龄、gender性别、race种族/族裔、skinTone肤色、height身高、weight体重、hometown家乡、formerJob以前的工作、appearance外貌、personality性格、background背景经历、skills技能特长、healthNotes健康情况），没变化就不要写profile；choices与正文选项一致。JSON之外不要解释规则。"
+'{"day":1,"location":"洛杉矶 · 斯基德罗贫民区外围","stats":{"cash":12.5,"hunger":45,"thirst":40,"fatigue":35,"health":82,"spirit":70,"warmth":60,"dirtiness":55,"legalRisk":10,"charm":35},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"profile":{"weight":"66公斤","healthNotes":"左膝旧伤，阴天发酸"},"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
+"stats为当前绝对值，每回合必须完整给出cash、hunger、thirst、fatigue、health、spirit、warmth、dirtiness、legalRisk、charm十项；inventory与characters只在变化时给出完整列表；profile是玩家主角的个人面板，只在身份信息变化时给出变化的字段（name名字、age年龄、gender性别、race种族/族裔、skinTone肤色、height身高、weight体重、hometown家乡、formerJob以前的工作、appearance外貌、personality性格、background背景经历、skills技能特长、healthNotes健康情况），没变化就不要写profile；choices与正文选项一致。JSON之外不要解释规则。"
 ].join("\n");
 var DEFAULT_TEMPLATE="【当前面板】\n{{state}}\n\n【长期记忆】\n{{memory}}\n\n【我的行动】\n{{action}}\n\n请按系统规则推进剧情，给出选项，并在末尾附JSON代码块更新面板。";
 var DEFAULT_CHEAT=[
@@ -627,16 +628,27 @@ var PROFILE_FIELDS=[["name","名字"],["age","年龄"],["gender","性别"],["rac
 function defaultProfile(){return{name:"老杰克",age:"52岁",gender:"男",race:"白人（欧裔美国人）",skinTone:"白皙偏红，脸和手臂常年日晒成古铜色",height:"178厘米",weight:"68公斤",hometown:"俄亥俄州代顿",formerJob:"仓库叉车工，工厂关门后被裁",appearance:"中年男人，头发灰白，胡子拉碴，穿旧军绿外套，左眉有一道疤",personality:"话不多，肯吃苦，不爱欠人情，饿极了也留底线",background:"离婚后房子被银行收走，来洛杉矶找活没找到，住进帐篷区",skills:"会开叉车、简单修车、力气大、认路",healthNotes:"左膝有旧伤，阴天发酸；血压偏高，没钱长期吃药"}}
 function ensureProfile(st){var d=defaultProfile();if(!st.profile||typeof st.profile!=="object")st.profile={};PROFILE_FIELDS.forEach(function(f){if(st.profile[f[0]]==null||st.profile[f[0]]==="")st.profile[f[0]]=d[f[0]];else st.profile[f[0]]=String(st.profile[f[0]])});return st.profile}
 function profileText(){var pr=ensureProfile(state);return PROFILE_FIELDS.map(function(f){return f[1]+"："+pr[f[0]]}).join("；")}
+var STAT_DEFS=[["cash","现金"],["hunger","饥饿"],["thirst","口渴"],["fatigue","疲惫"],["health","健康"],["spirit","精神"],["warmth","保暖度"],["dirtiness","污秽度"],["legalRisk","法律风险"],["charm","魅力"]];
+var STAT_DEFAULTS={cash:12.5,hunger:45,thirst:40,fatigue:35,health:82,spirit:70,warmth:60,dirtiness:55,legalRisk:10,charm:35,fame:3};
+function ensureStats(st){if(!st||typeof st!=="object")return STAT_DEFAULTS;if(!st.stats||typeof st.stats!=="object")st.stats={};var s=st.stats;
+ var legacy=(s.thirst==null&&s.fatigue==null&&s.warmth==null&&s.dirtiness==null&&s.legalRisk==null&&s.charm==null&&(s.money!=null||s.mind!=null));
+ if(s.cash==null&&s.money!=null)s.cash=s.money;
+ if(s.spirit==null&&s.mind!=null)s.spirit=s.mind;
+ if(legacy&&typeof s.hunger==="number")s.hunger=100-s.hunger;
+ STAT_DEFS.forEach(function(d){var k=d[0];if(typeof s[k]!=="number"||!isFinite(s[k]))s[k]=STAT_DEFAULTS[k]});
+ if(typeof s.fame!=="number"||!isFinite(s.fame))s.fame=STAT_DEFAULTS.fame;
+ ["hunger","thirst","fatigue","health","spirit","warmth","dirtiness","legalRisk","charm"].forEach(function(k){s[k]=Math.max(0,Math.min(100,Math.round(s[k])))});
+ s.cash=Math.round(s.cash*100)/100;s.money=s.cash;s.mind=s.spirit;return s}
 function freshState(){return{profile:defaultProfile(),
  day:1,location:"洛杉矶 · 斯基德罗贫民区外围帐篷区",city:"洛杉矶",
- stats:{health:82,hunger:55,mind:70,money:12.5,fame:3},
+ stats:{cash:12.5,hunger:45,thirst:40,fatigue:35,health:82,spirit:70,warmth:60,dirtiness:55,legalRisk:10,charm:35,money:12.5,mind:70,fame:3},
  inventory:[{name:"帆布帐篷",desc:"今晚的家"},{name:"睡袋",desc:"还算保暖"},{name:"折叠小刀",desc:"防身兼工具"},{name:"半瓶水",desc:"省着喝"}],
  characters:[],history:[],memory:"刚在洛杉矶街头醒来，身无长物，先活下去再说。",choices:[],started:false,updatedAt:Date.now()
 }}
-var state=(slots[curSlot]&&slots[curSlot].state)?slots[curSlot].state:freshState();ensureProfile(state);
+var state=(slots[curSlot]&&slots[curSlot].state)?slots[curSlot].state:freshState();ensureProfile(state);ensureStats(state);
 
-function persist(){slots[curSlot]={state:state,savedAt:Date.now()};save(LS.slots,slots);save(LS.cur,curSlot)}
-function stateText(){var s=state.stats;return "【我的个人面板】"+profileText()+"\n第"+state.day+"天｜地点："+state.location+"｜生命"+s.health+" 饱腹"+s.hunger+" 精神"+s.mind+" 金钱$"+Number(s.money).toFixed(2)+" 声望"+s.fame+"｜背包："+state.inventory.map(function(i){return i.name}).join("、")}
+function persist(){ensureStats(state);slots[curSlot]={state:state,savedAt:Date.now()};save(LS.slots,slots);save(LS.cur,curSlot)}
+function stateText(){var s=ensureStats(state);return "【我的个人面板】"+profileText()+"\n第"+state.day+"天｜地点："+state.location+"｜属性数值：现金"+Number(s.cash).toFixed(2)+"美元 饥饿"+s.hunger+" 口渴"+s.thirst+" 疲惫"+s.fatigue+" 健康"+s.health+" 精神"+s.spirit+" 保暖度"+s.warmth+" 污秽度"+s.dirtiness+" 法律风险"+s.legalRisk+" 魅力"+s.charm+"（饥饿/口渴/疲惫/污秽度/法律风险越高越糟，其余越高越好）｜背包："+state.inventory.map(function(i){return i.name}).join("、")}
 
 /* ---------- 视图切换 ---------- */
 var inGame=false;
@@ -671,24 +683,24 @@ function enterGame(){
 
 /* ---------- 渲染 ---------- */
 function renderStats(){
- var s=state.stats;
- var defs=[["生命",s.health,100],["饱腹",s.hunger,100],["精神",s.mind,100],["声望",s.fame,1000]];
+ var s=ensureStats(state);
+ var defs=[["饥饿",s.hunger,100,s.hunger>=75],["口渴",s.thirst,100,s.thirst>=75],["疲惫",s.fatigue,100,s.fatigue>=75],["健康",s.health,100,s.health<35],["精神",s.spirit,100,s.spirit<30],["保暖度",s.warmth,100,s.warmth<30],["污秽度",s.dirtiness,100,s.dirtiness>=80],["法律风险",s.legalRisk,100,s.legalRisk>=60],["魅力",s.charm,100,false]];
  var C=2*Math.PI*24;
  $("statsBox").className="rings";
  $("statsBox").innerHTML=''+defs.map(function(d){
   var pct=Math.max(0,Math.min(1,d[1]/d[2]));
-  return '<div class="ring"><svg viewBox="0 0 56 56"><circle class="bgc" cx="28" cy="28" r="24"/><circle class="fgc" cx="28" cy="28" r="24" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct))+'"/></svg><div class="num">'+esc(d[1])+'</div><div class="k">'+d[0]+(d[2]===100?" / 100":"")+'</div></div>';
+  return '<div class="ring'+(d[3]?" warn":"")+'"><svg viewBox="0 0 56 56"><circle class="bgc" cx="28" cy="28" r="24"/><circle class="fgc" cx="28" cy="28" r="24" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct))+'"/></svg><div class="num">'+esc(d[1])+'</div><div class="k">'+d[0]+(d[2]===100?" / 100":"")+'</div></div>';
  }).join("");
- $("chipsBox").innerHTML='<span class="chip">现金 $'+Number(s.money).toFixed(2)+'</span><span class="chip">第 '+state.day+' 天</span><span class="chip">'+esc(state.location)+'</span>';
+ $("chipsBox").innerHTML='<span class="chip">现金 $'+Number(s.cash).toFixed(2)+'</span><span class="chip">第 '+state.day+' 天</span><span class="chip">'+esc(state.location)+'</span>';
  $("pillLoc").textContent=state.city||state.location;$("pillDay").textContent="第 "+state.day+" 天";
- $("bagMoney").textContent="现金 $"+Number(s.money).toFixed(2)+" · 共 "+state.inventory.length+" 件物品";
+ $("bagMoney").textContent="现金 $"+Number(s.cash).toFixed(2)+" · 共 "+state.inventory.length+" 件物品";
  var rb=$("resBar");if(rb){var cap=function(ic,label,val,warn){return '<span class="rescap'+(warn?" warn":"")+'"><svg viewBox="0 0 24 24">'+ic+'</svg>'+label+' <b>'+val+'</b></span>'};
-  rb.innerHTML=cap('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/>',"现金","$"+Number(s.money).toFixed(2),s.money<5)
+  rb.innerHTML=cap('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.7"/>',"现金","$"+Number(s.cash).toFixed(2),s.cash<5)
   +cap('<path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/>',"地点",esc(state.city||state.location))
   +cap('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',"第",state.day+" 天")
-  +cap('<path d="M12 20s-7-4.6-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.4-9 9-9 9z"/>',"生命",s.health,s.health<35)
-  +cap('<path d="M5 10a7 5 0 0 1 14 0v3H5z"/><path d="M4 17h16"/>',"饱腹",s.hunger,s.hunger<30)
-  +cap('<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-2.8L7 19l1-6-4-4 5.5-.5z"/>',"声望",s.fame);}
+  +cap('<path d="M12 20s-7-4.6-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.4-9 9-9 9z"/>',"健康",s.health,s.health<35)
+  +cap('<path d="M5 10a7 5 0 0 1 14 0v3H5z"/><path d="M4 17h16"/>',"饥饿",s.hunger,s.hunger>=75)
+  +cap('<path d="M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z"/>',"口渴",s.thirst,s.thirst>=75);}
 }
 function renderStory(){
  var box=$("storyBox");
@@ -962,7 +974,7 @@ function renderModes(){
 }
 function renderTravelConfirm(){
  var c=pendingCity;if(!c)return;
- var m=modeById(pendingMode),t=calcTrip(m,c),money=Number(state.stats.money)||0;
+ var m=modeById(pendingMode),t=calcTrip(m,c),money=Number(ensureStats(state).cash)||0;
  var afford=t.cost<=money;
  $("tvConfirm").innerHTML='<h3>行程确认</h3><div class="confirmgrid">'
   +'<div><span>距离</span><b>'+Math.round(t.straight).toLocaleString()+' 公里</b></div>'
@@ -971,21 +983,29 @@ function renderTravelConfirm(){
   +'<div><span>预估路费</span><b>'+(t.cost?"$"+t.cost:"免费")+'</b></div></div>'
   +'<div class="sub" style="margin-top:8px">你现在有 $'+money.toFixed(2)
   +(afford?"，够付这趟路费。":"，还差 $"+(t.cost-money).toFixed(2)+"，可以改步行或顺风车。")
-  +'路上会消耗饱腹、精神和体力。</div>';
+  +'路上饥饿、口渴、疲惫和污秽度会上升，健康、精神和保暖度会下降。</div>';
  $("tvGo").textContent="确认出发 · "+m.name+(t.cost?" · $"+t.cost:" · 免费");
 }
 function doTravel(){
  var c=pendingCity;if(!c)return;
- var g=curGeo(),m=modeById(pendingMode),t=calcTrip(m,c),s=state.stats;
+ var g=curGeo(),m=modeById(pendingMode),t=calcTrip(m,c),s=ensureStats(state);
  if(!modeAvailability(m,c).ok){showMsg($("tvMsg"),modeAvailability(m,c).why+"，换一种出行方式。","err");return}
- if(t.cost>0&&s.money<t.cost){
-  showMsg($("tvMsg"),"钱不够：这趟约需 $"+t.cost+"，你只有 $"+Number(s.money).toFixed(2)+"。先赚点钱，或改步行/顺风车。","err");return}
+ if(t.cost>0&&s.cash<t.cost){
+  showMsg($("tvMsg"),"钱不够：这趟约需 $"+t.cost+"，你只有 $"+Number(s.cash).toFixed(2)+"。先赚点钱，或改步行/顺风车。","err");return}
  var __before=statSnapshot();sfx("travel");
  var days=t.days;
- s.money=Math.round((s.money-t.cost)*100)/100;
- s.hunger=Math.max(0,Math.round(s.hunger-Math.min(45,t.hours*1.1)));
- s.mind=Math.max(0,Math.round(s.mind-Math.min(25,t.hours*.5)));
- s.health=Math.max(1,Math.round(s.health-Math.min(12,t.hours*.22)));
+ s.cash=Math.round((s.cash-t.cost)*100)/100;
+ var walk=(m.id==="walk"),hitch=(m.id==="hitch");
+ s.hunger=Math.min(100,Math.round(s.hunger+Math.min(50,t.hours*(walk?1.5:1.1))));
+ s.thirst=Math.min(100,Math.round(s.thirst+Math.min(55,t.hours*(walk?1.8:1.3))));
+ s.fatigue=Math.min(100,Math.round(s.fatigue+Math.min(60,t.hours*(walk?2.2:hitch?1.1:.8))));
+ s.health=Math.max(1,Math.round(s.health-Math.min(15,t.hours*(walk?.45:.22))));
+ s.spirit=Math.max(0,Math.round(s.spirit-Math.min(25,t.hours*.5)));
+ s.warmth=Math.max(0,Math.round(s.warmth-Math.min(35,t.hours*(walk?1.2:.45))));
+ s.dirtiness=Math.min(100,Math.round(s.dirtiness+Math.min(40,t.hours*(walk?1:.6))));
+ s.legalRisk=Math.max(0,Math.min(100,Math.round(s.legalRisk+(hitch?Math.min(8,2+t.hours*.15):-Math.min(10,t.hours*.3)))));
+ s.charm=Math.max(0,Math.round(s.charm-Math.min(15,t.hours*.3)));
+ ensureStats(state);
  state.day+=days;
  var from=g.name||state.city,to=c.z||c.n;
  state.city=to;state.location=to+" · 街头";
@@ -1012,7 +1032,7 @@ function renderSlots(){
  ["slotListSetup","slotListSet"].forEach(function(id){var el=$(id);if(el)el.innerHTML=html});
  document.querySelectorAll("[data-loadslot]").forEach(function(b){b.addEventListener("click",function(){
   var n=Number(b.dataset.loadslot);curSlot=n;
-  state=(slots[n]&&slots[n].state)?slots[n].state:freshState();ensureProfile(state);
+  state=(slots[n]&&slots[n].state)?slots[n].state:freshState();ensureProfile(state);ensureStats(state);
   persist();renderAll();enterGame();
  })});
  document.querySelectorAll("[data-delslot]").forEach(function(b){b.addEventListener("click",function(){
@@ -1232,7 +1252,7 @@ function stripThink(t){t=String(t||"");
  return t.trim()}
 function _hanCount(x){return (String(x).match(/[\u3400-\u9fff]/g)||[]).length}
 function _asciiCount(x){return (String(x).match(/[A-Za-z]/g)||[]).length}
-function _isDataJson(x){return /"(stats|inventory|characters|profile|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame)"\s*:/.test(x)||/^\s*[\{\[]/.test(x)&&/"(name|desc|relation)"\s*:/.test(x)}
+function _isDataJson(x){return /"(stats|inventory|characters|profile|choices|day|location|city|memory|health|hunger|thirst|fatigue|spirit|warmth|dirtiness|legalRisk|charm|cash|mind|money|moneyDelta|fame)"\s*:/.test(x)||/^\s*[\{\[]/.test(x)&&/"(name|desc|relation)"\s*:/.test(x)}
 function _balancedEnd(t,i){var open=t.charAt(i),close=open==="{"?"}":"]",depth=0,inStr=false,esc=false;
  for(var j=i;j<t.length;j++){var c=t.charAt(j);
   if(inStr){if(esc)esc=false;else if(c==="\\")esc=true;else if(c==='"')inStr=false;continue}
@@ -1263,7 +1283,7 @@ function _cleanStory(t,keepData){t=stripThink(t);
   if(!trim){kept.push("");continue}
   if(/^```/.test(trim)||/^(-{3,}|\*{3,}|={3,}|_{3,})$/.test(trim))continue;
   if(!keepData&&/^[\{\[\]\},:]+$/.test(trim))continue;
-  if(!keepData&&/^"(stats|inventory|characters|profile|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame|name|desc|relation)"\s*:/.test(trim))continue;
+  if(!keepData&&/^"(stats|inventory|characters|profile|choices|day|location|city|memory|health|hunger|thirst|fatigue|spirit|warmth|dirtiness|legalRisk|charm|cash|mind|money|moneyDelta|fame|name|desc|relation)"\s*:/.test(trim))continue;
   if(!keepData&&/^[A-Za-z_][A-Za-z0-9_]*\s*:\s*[\{\[\"0-9]/.test(trim)&&_hanCount(trim)===0)continue;
   if(/^(json|JSON|数据|面板数据|状态数据)\s*[:：]?\s*$/.test(trim))continue;
   var han=_hanCount(trim),asc=_asciiCount(trim);
@@ -1408,9 +1428,16 @@ function parseReply(raw){raw=stripMeta(raw);
   if(typeof data.day==="number")state.day=data.day;
   if(data.location)state.location=String(data.location);
   if(data.city)state.city=String(data.city);
-  if(data.stats)["health","hunger","mind","money","fame"].forEach(function(k){
-   if(typeof data.stats[k]==="number")state.stats[k]=data.stats[k]});
-  if(typeof data.moneyDelta==="number")state.stats.money=Math.round((state.stats.money+data.moneyDelta)*100)/100;
+  ensureStats(state);
+  if(data.stats&&typeof data.stats==="object"){
+   ["cash","hunger","thirst","fatigue","health","spirit","warmth","dirtiness","legalRisk","charm","fame"].forEach(function(k){
+    if(typeof data.stats[k]==="number"&&isFinite(data.stats[k]))state.stats[k]=data.stats[k]});
+   if(typeof data.stats.cash!=="number"&&typeof data.stats.money==="number")state.stats.cash=data.stats.money;
+   if(typeof data.stats.spirit!=="number"&&typeof data.stats.mind==="number")state.stats.spirit=data.stats.mind;
+   if(typeof data.stats.cashDelta==="number")state.stats.cash+=data.stats.cashDelta;
+  }
+  if(typeof data.moneyDelta==="number")state.stats.cash=Math.round((state.stats.cash+data.moneyDelta)*100)/100;
+  if(typeof data.cashDelta==="number")state.stats.cash=Math.round((state.stats.cash+data.cashDelta)*100)/100;
   if(Array.isArray(data.inventory))state.inventory=data.inventory.map(function(i){
    return typeof i==="string"?{name:i,desc:""}:{name:String(i.name||"物品"),desc:String(i.desc||"")}});
   if(Array.isArray(data.characters))data.characters.forEach(function(c){
@@ -1432,12 +1459,12 @@ function parseReply(raw){raw=stripMeta(raw);
   });
   if(found.length>=2)state.choices=found.slice(0,5);
  }
- ["health","hunger","mind"].forEach(function(k){state.stats[k]=Math.max(0,Math.min(100,state.stats[k]))});
+ ensureStats(state);
  return text;
 }
 
 function snapshotState(){try{return JSON.parse(JSON.stringify({day:state.day,location:state.location,city:state.city,stats:state.stats,inventory:state.inventory,characters:state.characters,profile:state.profile,memory:state.memory,geo:state.geo||null}))}catch(e){return null}}
-function restoreSnapshot(snap){if(!snap)return;state.day=snap.day;state.location=snap.location;state.city=snap.city;state.stats=snap.stats;state.inventory=snap.inventory;state.characters=snap.characters;if(snap.profile)state.profile=snap.profile;ensureProfile(state);state.memory=snap.memory;state.geo=snap.geo||null;syncLocation()}
+function restoreSnapshot(snap){if(!snap)return;state.day=snap.day;state.location=snap.location;state.city=snap.city;state.stats=snap.stats;state.inventory=snap.inventory;state.characters=snap.characters;if(snap.profile)state.profile=snap.profile;ensureProfile(state);ensureStats(state);state.memory=snap.memory;state.geo=snap.geo||null;syncLocation()}
 function confirmRegen(idx){
  if(sending)return;
  var hasAfter=idx<state.history.length-1;
@@ -1538,7 +1565,7 @@ function sendAction(action,isRetry,opts){
  var lastH=state.history[state.history.length-1];
  if(!opts.hidden&&!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
- var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、race、skinTone、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
+ var sys=prompts.system+"\n人物属性面板数值每回合必须在末尾JSON的stats里完整给出当前绝对值：cash现金（美元）、hunger饥饿、thirst口渴、fatigue疲惫、health健康、spirit精神、warmth保暖度、dirtiness污秽度、legalRisk法律风险、charm魅力；除cash外均为0到100。饥饿、口渴、疲惫、污秽度、法律风险越高越糟，健康、精神、保暖度、魅力越高越好。按剧情合理增减：没吃饭喝水、熬夜赶路、受冻、久不洗澡、违法被盯上时对应数值变糟；吃饭、喝水、休息、洗澡、取暖、收拾干净时相应改善。不要再用旧字段money、mind，也不要把hunger当饱腹。\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、race、skinTone、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
   .replace(/\{\{action\}\}/g,action)
   .replace(/\{\{state\}\}/g,stateText())
@@ -1674,7 +1701,7 @@ $("fileImport").addEventListener("change",function(){
  rd.onload=function(){
   try{var j=JSON.parse(rd.result);var st=j.state||j;
    if(!st.stats||!Array.isArray(st.history))throw new Error("格式不对");
-   state=st;ensureProfile(state);persist();renderAll();enterGame();alert("导入成功，已载入存档。");
+   state=st;ensureProfile(state);ensureStats(state);persist();renderAll();enterGame();alert("导入成功，已载入存档。");
   }catch(e){alert("导入失败：文件格式不正确。")}
  };
  rd.readAsText(f);this.value="";
