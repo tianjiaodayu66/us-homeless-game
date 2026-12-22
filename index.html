@@ -284,9 +284,11 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 .regenbtn{color:#c1271b}
 
 /* 快捷跳转浮钮（仅剧情页） */
-.quickjump{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:65;display:none;flex-direction:column;align-items:flex-end;gap:10px}
-.qj-menu{display:flex;flex-direction:column;align-items:flex-end;gap:9px;opacity:0;transform:translateY(10px) scale(.96);transform-origin:bottom right;pointer-events:none;transition:opacity .18s ease,transform .18s ease}
-.quickjump.open .qj-menu{opacity:1;transform:none;pointer-events:auto}
+.quickjump{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:65;display:none;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}
+.qj-menu{display:flex;flex-direction:column;align-items:flex-end;gap:9px;opacity:0;visibility:hidden;transform:translateY(10px) scale(.96);transform-origin:bottom right;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.quickjump.open .qj-menu{opacity:1;visibility:visible;transform:none;pointer-events:auto}
+.qj-main{pointer-events:auto}
+.actiondock{margin-bottom:76px}
 .qj-item{display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 15px 9px 12px;background:#fffdf7;color:#141310;border:1.5px solid #141310;border-radius:999px;font-size:14.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 0 rgba(20,19,16,.22);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .qj-item:active{background:#f4efe4;transform:translateY(1px);box-shadow:0 2px 0 rgba(20,19,16,.22)}
 .qj-item .qj-ic{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#c1271b;flex:none}
