@@ -35,6 +35,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .msg.ok{display:block;background:#1d2f1a;color:#bfe3ae;border:1px solid var(--green)}
 .msg.info{display:block;background:#33270f;color:var(--amber2);border:1px solid var(--amber)}
 .view{display:none}.view.on{display:block}
+.pfgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.pfgrid .full{grid-column:1/-1}.pfsummary{line-height:1.8;font-size:14px;opacity:.92;margin:8px 0 4px}
 .rings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .ring{text-align:center;background:#182842;border:1px solid var(--line);border-radius:8px;padding:10px 2px 8px}
 .ring svg{width:50px;height:50px;transform:rotate(-90deg)}
@@ -183,6 +184,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 <!-- ===== 角色 ===== -->
 <section class="view" id="view-chars">
 
+<div class="card"><h2>我的个人面板</h2><div class="sub">这是你扮演的主角身份。改完点保存，之后每回合都会发给 AI，剧情会按这个身份写；AI 也能在剧情里更新这些信息。</div><div class="pfsummary" id="profileSummary"></div><div class="pfgrid">
+<div><label>名字</label><input type="text" id="pf_name" placeholder="例如：老杰克"></div>
+<div><label>年龄</label><input type="text" id="pf_age" placeholder="例如：52岁"></div>
+<div><label>性别</label><input type="text" id="pf_gender" placeholder="男 / 女"></div>
+<div><label>身高</label><input type="text" id="pf_height" placeholder="例如：178厘米"></div>
+<div><label>体重</label><input type="text" id="pf_weight" placeholder="例如：68公斤"></div>
+<div><label>家乡</label><input type="text" id="pf_hometown" placeholder="例如：俄亥俄州代顿"></div>
+<div class="full"><label>以前的工作</label><input type="text" id="pf_formerJob" placeholder="例如：仓库叉车工，后来被裁"></div>
+<div class="full"><label>外貌</label><textarea id="pf_appearance" placeholder="长相、衣着、明显特征"></textarea></div>
+<div class="full"><label>性格</label><textarea id="pf_personality" placeholder="脾气、习惯、底线"></textarea></div>
+<div class="full"><label>背景经历</label><textarea id="pf_background" placeholder="怎么流落街头、家人、过去的重要事"></textarea></div>
+<div class="full"><label>技能特长</label><textarea id="pf_skills" placeholder="会修车、会做饭、力气大……"></textarea></div>
+<div class="full"><label>健康情况</label><textarea id="pf_healthNotes" placeholder="旧伤、慢性病、吃药情况"></textarea></div>
+</div><button class="btn primary block" id="btnSaveProfile" style="margin-top:12px">保存个人面板</button><div class="msg" id="profileMsg"></div></div>
 <div class="card"><h2>人物</h2><div class="sub">剧情中出现的重要人物会自动记到这里（模型输出人物数据时），也可以手动添加。</div><div id="charList"></div>
 <h3>手动添加人物</h3>
 <input type="text" id="charName" placeholder="姓名">
@@ -413,8 +428,8 @@ var DEFAULT_SYSTEM=[
 "每回合推进一小段时间，写清发生了什么、环境细节和人物反应，然后给出3到4个具体可执行的行动选项，编号列出。不要替玩家做重大决定，不要强推剧情。",
 "数值要随剧情合理变化：挨饿掉饱腹、受伤掉生命、赚钱加金钱、做好事或出名加声望。金钱单位美元。",
 "每回合回复末尾附一个JSON代码块（```json ... ```），字段示例：",
-'{"day":1,"location":"洛杉矶 · 斯基德罗贫民区外围","stats":{"health":82,"hunger":55,"mind":70,"money":12.5,"fame":3},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
-"stats为当前绝对值；inventory与characters只在变化时给出完整列表；choices与正文选项一致。JSON之外不要解释规则。"
+'{"day":1,"location":"洛杉矶 · 斯基德罗贫民区外围","stats":{"health":82,"hunger":55,"mind":70,"money":12.5,"fame":3},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"profile":{"weight":"66公斤","healthNotes":"左膝旧伤，阴天发酸"},"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
+"stats为当前绝对值；inventory与characters只在变化时给出完整列表；profile是玩家主角的个人面板，只在身份信息变化时给出变化的字段（name名字、age年龄、gender性别、height身高、weight体重、hometown家乡、formerJob以前的工作、appearance外貌、personality性格、background背景经历、skills技能特长、healthNotes健康情况），没变化就不要写profile；choices与正文选项一致。JSON之外不要解释规则。"
 ].join("\n");
 var DEFAULT_TEMPLATE="【当前面板】\n{{state}}\n\n【长期记忆】\n{{memory}}\n\n【我的行动】\n{{action}}\n\n请按系统规则推进剧情，给出选项，并在末尾附JSON代码块更新面板。";
 var DEFAULT_CHEAT=[
@@ -428,16 +443,20 @@ var prompts=load(LS.prompts,null)||{system:DEFAULT_SYSTEM,template:DEFAULT_TEMPL
 var curSlot=load(LS.cur,1);
 var slots=load(LS.slots,{});
 
-function freshState(){return{
+var PROFILE_FIELDS=[["name","名字"],["age","年龄"],["gender","性别"],["height","身高"],["weight","体重"],["hometown","家乡"],["formerJob","以前的工作"],["appearance","外貌"],["personality","性格"],["background","背景经历"],["skills","技能特长"],["healthNotes","健康情况"]];
+function defaultProfile(){return{name:"老杰克",age:"52岁",gender:"男",height:"178厘米",weight:"68公斤",hometown:"俄亥俄州代顿",formerJob:"仓库叉车工，工厂关门后被裁",appearance:"中年男人，头发灰白，胡子拉碴，穿旧军绿外套，左眉有一道疤",personality:"话不多，肯吃苦，不爱欠人情，饿极了也留底线",background:"离婚后房子被银行收走，来洛杉矶找活没找到，住进帐篷区",skills:"会开叉车、简单修车、力气大、认路",healthNotes:"左膝有旧伤，阴天发酸；血压偏高，没钱长期吃药"}}
+function ensureProfile(st){var d=defaultProfile();if(!st.profile||typeof st.profile!=="object")st.profile={};PROFILE_FIELDS.forEach(function(f){if(st.profile[f[0]]==null||st.profile[f[0]]==="")st.profile[f[0]]=d[f[0]];else st.profile[f[0]]=String(st.profile[f[0]])});return st.profile}
+function profileText(){var pr=ensureProfile(state);return PROFILE_FIELDS.map(function(f){return f[1]+"："+pr[f[0]]}).join("；")}
+function freshState(){return{profile:defaultProfile(),
  day:1,location:"洛杉矶 · 斯基德罗贫民区外围帐篷区",city:"洛杉矶",
  stats:{health:82,hunger:55,mind:70,money:12.5,fame:3},
  inventory:[{name:"帆布帐篷",desc:"今晚的家"},{name:"睡袋",desc:"还算保暖"},{name:"折叠小刀",desc:"防身兼工具"},{name:"半瓶水",desc:"省着喝"}],
  characters:[],history:[],memory:"刚在洛杉矶街头醒来，身无长物，先活下去再说。",choices:[],started:false,updatedAt:Date.now()
 }}
-var state=(slots[curSlot]&&slots[curSlot].state)?slots[curSlot].state:freshState();
+var state=(slots[curSlot]&&slots[curSlot].state)?slots[curSlot].state:freshState();ensureProfile(state);
 
 function persist(){slots[curSlot]={state:state,savedAt:Date.now()};save(LS.slots,slots);save(LS.cur,curSlot)}
-function stateText(){var s=state.stats;return "第"+state.day+"天｜地点："+state.location+"｜生命"+s.health+" 饱腹"+s.hunger+" 精神"+s.mind+" 金钱$"+Number(s.money).toFixed(2)+" 声望"+s.fame+"｜背包："+state.inventory.map(function(i){return i.name}).join("、")}
+function stateText(){var s=state.stats;return "【我的个人面板】"+profileText()+"\n第"+state.day+"天｜地点："+state.location+"｜生命"+s.health+" 饱腹"+s.hunger+" 精神"+s.mind+" 金钱$"+Number(s.money).toFixed(2)+" 声望"+s.fame+"｜背包："+state.inventory.map(function(i){return i.name}).join("、")}
 
 /* ---------- 视图切换 ---------- */
 var inGame=false;
@@ -513,7 +532,10 @@ function renderStory(){
   })});
  }else cb.innerHTML="";
 }
-function renderChars(){
+function renderProfile(){var pr=ensureProfile(state);
+ PROFILE_FIELDS.forEach(function(f){var el=$("pf_"+f[0]);if(el&&document.activeElement!==el)el.value=pr[f[0]]});
+ var sum=$("profileSummary");if(sum)sum.innerHTML="<b>"+esc(pr.name)+"</b> · "+esc(pr.age)+" · "+esc(pr.gender)+" · "+esc(pr.height)+" · "+esc(pr.weight)+"<br>家乡："+esc(pr.hometown)+"｜以前："+esc(pr.formerJob);}
+function renderChars(){renderProfile();
  var box=$("charList");
  box.innerHTML=state.characters.length?state.characters.map(function(c,i){
   return '<div class="item" data-charcard="'+i+'">'+avatarHtml(c.name)+'<div class="grow"><div class="t">'+esc(c.name)+(c.relation?' <span class="tag">'+esc(c.relation)+'</span>':"")+'</div><div class="d">'+esc(c.desc||"点开看详情")+'</div></div><button class="btn small danger" data-delchar="'+i+'">删除</button></div>';
@@ -700,7 +722,7 @@ function renderSlots(){
  ["slotListSetup","slotListSet"].forEach(function(id){var el=$(id);if(el)el.innerHTML=html});
  document.querySelectorAll("[data-loadslot]").forEach(function(b){b.addEventListener("click",function(){
   var n=Number(b.dataset.loadslot);curSlot=n;
-  state=(slots[n]&&slots[n].state)?slots[n].state:freshState();
+  state=(slots[n]&&slots[n].state)?slots[n].state:freshState();ensureProfile(state);
   persist();renderAll();enterGame();
  })});
  document.querySelectorAll("[data-delslot]").forEach(function(b){b.addEventListener("click",function(){
@@ -902,7 +924,7 @@ function stripThink(t){t=String(t||"");
  return t.trim()}
 function _hanCount(x){return (String(x).match(/[\u3400-\u9fff]/g)||[]).length}
 function _asciiCount(x){return (String(x).match(/[A-Za-z]/g)||[]).length}
-function _isDataJson(x){return /"(stats|inventory|characters|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame)"\s*:/.test(x)||/^\s*[\{\[]/.test(x)&&/"(name|desc|relation)"\s*:/.test(x)}
+function _isDataJson(x){return /"(stats|inventory|characters|profile|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame)"\s*:/.test(x)||/^\s*[\{\[]/.test(x)&&/"(name|desc|relation)"\s*:/.test(x)}
 function _balancedEnd(t,i){var open=t.charAt(i),close=open==="{"?"}":"]",depth=0,inStr=false,esc=false;
  for(var j=i;j<t.length;j++){var c=t.charAt(j);
   if(inStr){if(esc)esc=false;else if(c==="\\")esc=true;else if(c==='"')inStr=false;continue}
@@ -933,7 +955,7 @@ function _cleanStory(t,keepData){t=stripThink(t);
   if(!trim){kept.push("");continue}
   if(/^```/.test(trim)||/^(-{3,}|\*{3,}|={3,}|_{3,})$/.test(trim))continue;
   if(!keepData&&/^[\{\[\]\},:]+$/.test(trim))continue;
-  if(!keepData&&/^"(stats|inventory|characters|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame|name|desc|relation)"\s*:/.test(trim))continue;
+  if(!keepData&&/^"(stats|inventory|characters|profile|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame|name|desc|relation)"\s*:/.test(trim))continue;
   if(!keepData&&/^[A-Za-z_][A-Za-z0-9_]*\s*:\s*[\{\[\"0-9]/.test(trim)&&_hanCount(trim)===0)continue;
   if(/^(json|JSON|数据|面板数据|状态数据)\s*[:：]?\s*$/.test(trim))continue;
   var han=_hanCount(trim),asc=_asciiCount(trim);
@@ -1089,6 +1111,7 @@ function parseReply(raw){raw=stripMeta(raw);
    if(ex){ex.desc=String(c.desc||ex.desc||"");ex.relation=String(c.relation||ex.relation||"")}
    else state.characters.push({name:name,desc:String(c.desc||""),relation:String(c.relation||"")});
   });
+  if(data.profile&&typeof data.profile==="object"){ensureProfile(state);PROFILE_FIELDS.forEach(function(f){var v=data.profile[f[0]];if(v!=null&&String(v).trim()!=="")state.profile[f[0]]=String(v).trim()})}
   if(data.memory)state.memory=String(data.memory);
   if(Array.isArray(data.choices)&&data.choices.length)state.choices=data.choices.map(function(c){return cleanStory(String(c)).replace(/^\s*(?:选项\s*)?[1-9]\s*[.、:：)]\s*/,"")}).filter(Boolean);
  }
@@ -1104,8 +1127,8 @@ function parseReply(raw){raw=stripMeta(raw);
  return text;
 }
 
-function snapshotState(){try{return JSON.parse(JSON.stringify({day:state.day,location:state.location,city:state.city,stats:state.stats,inventory:state.inventory,characters:state.characters,memory:state.memory}))}catch(e){return null}}
-function restoreSnapshot(snap){if(!snap)return;state.day=snap.day;state.location=snap.location;state.city=snap.city;state.stats=snap.stats;state.inventory=snap.inventory;state.characters=snap.characters;state.memory=snap.memory}
+function snapshotState(){try{return JSON.parse(JSON.stringify({day:state.day,location:state.location,city:state.city,stats:state.stats,inventory:state.inventory,characters:state.characters,profile:state.profile,memory:state.memory}))}catch(e){return null}}
+function restoreSnapshot(snap){if(!snap)return;state.day=snap.day;state.location=snap.location;state.city=snap.city;state.stats=snap.stats;state.inventory=snap.inventory;state.characters=snap.characters;if(snap.profile)state.profile=snap.profile;ensureProfile(state);state.memory=snap.memory}
 function confirmRegen(idx){
  if(sending)return;
  var hasAfter=idx<state.history.length-1;
@@ -1136,7 +1159,7 @@ function sendAction(action,isRetry){
  var lastH=state.history[state.history.length-1];
  if(!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
- var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
+ var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
   .replace(/\{\{action\}\}/g,action)
   .replace(/\{\{state\}\}/g,stateText())
@@ -1192,6 +1215,10 @@ $("btnNewGame").addEventListener("click",function(){
  state=freshState();persist();renderAll();enterGame();
 });
 
+/* ---------- 我的个人面板 ---------- */
+$("btnSaveProfile").addEventListener("click",function(){ensureProfile(state);
+ PROFILE_FIELDS.forEach(function(f){var el=$("pf_"+f[0]);if(el)state.profile[f[0]]=el.value.trim()});
+ ensureProfile(state);persist();renderProfile();showMsg($("profileMsg"),"个人面板已保存，下一回合 AI 就会按这个身份写。","ok");sfx("choice")});
 /* ---------- 角色 / 背包手动添加 ---------- */
 $("btnAddChar").addEventListener("click",function(){
  var n=$("charName").value.trim();if(!n)return;
@@ -1262,7 +1289,7 @@ $("fileImport").addEventListener("change",function(){
  rd.onload=function(){
   try{var j=JSON.parse(rd.result);var st=j.state||j;
    if(!st.stats||!Array.isArray(st.history))throw new Error("格式不对");
-   state=st;persist();renderAll();enterGame();alert("导入成功，已载入存档。");
+   state=st;ensureProfile(state);persist();renderAll();enterGame();alert("导入成功，已载入存档。");
   }catch(e){alert("导入失败：文件格式不正确。")}
  };
  rd.readAsText(f);this.value="";
