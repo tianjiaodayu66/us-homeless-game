@@ -696,11 +696,11 @@ function renderStory(){
  else{var _off=Math.max(0,state.history.length-30);
   box.innerHTML=(_off?'<div class="sub" style="text-align:center;padding:8px">只显示最近 30 条，更早的 '+_off+' 条已保存在存档与记忆摘要中。</div>':"")
   +state.history.slice(_off).map(function(h,j){var i=_off+j;
-  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情 · 长按可编辑")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button> <button class="regenbtn" data-edit="'+i+'">✎ 编辑剧情</button>':"")+'</div>';
+  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动 · 长按可编辑":"剧情 · 长按可编辑")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button> <button class="regenbtn" data-edit="'+i+'">✎ 编辑剧情</button>':'<button class="regenbtn" data-edit="'+i+'">✎ 编辑行动</button>')+'</div>';
  }).join("");
   box.querySelectorAll("[data-regen]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();confirmRegen(Number(b.dataset.regen))})});
   box.querySelectorAll("[data-edit]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();openEditTurn(Number(b.dataset.edit))})});
-  box.querySelectorAll(".turn[data-idx]").forEach(function(el){var idx=Number(el.dataset.idx);if(!state.history[idx]||state.history[idx].role==="user")return;var tm=null;
+  box.querySelectorAll(".turn[data-idx]").forEach(function(el){var idx=Number(el.dataset.idx);if(!state.history[idx])return;var tm=null;
    var arm=function(e){if(e.target&&e.target.closest&&e.target.closest("button"))return;clearTimeout(tm);tm=setTimeout(function(){if(navigator.vibrate)navigator.vibrate(15);openEditTurn(idx)},550)};
    var disarm=function(){clearTimeout(tm)};
    el.addEventListener("touchstart",arm,{passive:true});
@@ -1453,29 +1453,57 @@ function extractChoicesFromText(text){
  return found.slice(0,5);
 }
 function openEditTurn(idx){
- if(sending||!state.history[idx]||state.history[idx].role==="user")return;
+ if(sending||!state.history[idx])return;
+ var isUser=state.history[idx].role==="user";
  var hasAfter=idx<state.history.length-1;
- openSheet('<h2>编辑这一段剧情</h2><div class="sub" style="margin:8px 0 10px">直接改下面的文字。点「保存修改并重新生成下一段」，AI 会以你改完的版本为准紧接着续写'+(hasAfter?'，<b>并删掉这一段后面的剧情</b>':'')+'；面板数值或记忆与改完的剧情冲突时，也以改完的剧情为准。</div><textarea id="editTurnText" style="min-height:42dvh;line-height:1.8" placeholder="把这一段剧情改成你想要的样子…"></textarea><div class="sub" id="editTurnCount" style="margin:6px 0 10px"></div><button class="btn primary block" id="editRegenGo">保存修改并重新生成下一段</button><button class="btn block" id="editSaveOnly" style="margin-top:9px">只保存修改，不生成</button><button class="btn block" id="editRegenThis" style="margin-top:9px">不保存，重新生成本段</button><button class="btn block" id="editCancel" style="margin-top:9px">取消</button>');
+ if(isUser){
+  openSheet('<h2>编辑你的行动</h2><div class="sub" style="margin:8px 0 10px">直接改下面的行动。点「保存修改并重新生成后续剧情」，AI 会按你改完的行动重新推演'+(hasAfter?'，<b>并删掉这条行动后面的剧情，面板数值回滚到当时</b>':'')+'。</div><textarea id="editTurnText" style="min-height:42dvh;line-height:1.8" placeholder="把这条行动改成你想要的样子…"></textarea><div class="sub" id="editTurnCount" style="margin:6px 0 10px"></div><button class="btn primary block" id="editRegenGo">保存修改并重新生成后续剧情</button><button class="btn block" id="editSaveOnly" style="margin-top:9px">只保存修改，不生成</button><button class="btn block" id="editRegenThis" style="margin-top:9px">不保存，按原行动重新生成后续剧情</button><button class="btn block" id="editCancel" style="margin-top:9px">取消</button>');
+ }else{
+  openSheet('<h2>编辑这一段剧情</h2><div class="sub" style="margin:8px 0 10px">直接改下面的文字。点「保存修改并重新生成下一段」，AI 会以你改完的版本为准紧接着续写'+(hasAfter?'，<b>并删掉这一段后面的剧情</b>':'')+'；面板数值或记忆与改完的剧情冲突时，也以改完的剧情为准。</div><textarea id="editTurnText" style="min-height:42dvh;line-height:1.8" placeholder="把这一段剧情改成你想要的样子…"></textarea><div class="sub" id="editTurnCount" style="margin:6px 0 10px"></div><button class="btn primary block" id="editRegenGo">保存修改并重新生成下一段</button><button class="btn block" id="editSaveOnly" style="margin-top:9px">只保存修改，不生成</button><button class="btn block" id="editRegenThis" style="margin-top:9px">不保存，重新生成本段</button><button class="btn block" id="editCancel" style="margin-top:9px">取消</button>');
+ }
  var ta=$("editTurnText");if(!ta)return;
- ta.value=cleanStory(state.history[idx].content);
+ ta.value=isUser?String(state.history[idx].content):cleanStory(state.history[idx].content);
  var upd=function(){$("editTurnCount").textContent="共 "+ta.value.length+" 字"};
  ta.addEventListener("input",upd);upd();
  $("editRegenGo").addEventListener("click",function(){saveEditedTurn(idx,true)});
  $("editSaveOnly").addEventListener("click",function(){saveEditedTurn(idx,false)});
- $("editRegenThis").addEventListener("click",function(){$("detailSheet").classList.remove("on");confirmRegen(idx)});
+ $("editRegenThis").addEventListener("click",function(){$("detailSheet").classList.remove("on");if(isUser)regenAfterUserTurn(idx);else confirmRegen(idx)});
  $("editCancel").addEventListener("click",function(){$("detailSheet").classList.remove("on")});
  ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length)}catch(e){}
 }
+function regenAfterUserTurn(idx){
+ if(sending||!state.history[idx]||state.history[idx].role!=="user")return;
+ if(!config.base||!config.model){toast("还没配置 API 地址/模型","down");return}
+ var action=String(state.history[idx].content).trim();if(!action)return;
+ var rollbackSnap=null;
+ for(var i=idx+1;i<state.history.length;i++){if(state.history[i].role!=="user"){rollbackSnap=state.history[i].snap||null;break}}
+ state.history=state.history.slice(0,idx+1);
+ if(rollbackSnap)restoreSnapshot(rollbackSnap);
+ state.choices=[];persist();renderAll();sfx("regen");
+ sendAction(action,true);
+}
 function saveEditedTurn(idx,regenNext){
- if(sending||!state.history[idx]||state.history[idx].role==="user")return;
+ if(sending||!state.history[idx])return;
+ var isUser=state.history[idx].role==="user";
  var ta=$("editTurnText");if(!ta)return;
  var val=ta.value.trim();
- if(!val){toast("剧情不能为空，改完再保存","down");ta.focus();return}
+ if(!val){toast(isUser?"行动不能为空，改完再保存":"剧情不能为空，改完再保存","down");ta.focus();return}
  if(regenNext&&(!config.base||!config.model)){toast("还没配置 API 地址/模型，先点「只保存修改」","down");return}
  var hasAfter=idx<state.history.length-1;
  var rollbackSnap=null;
- if(regenNext&&hasAfter){for(var i=idx+1;i<state.history.length;i++){if(state.history[i].role!=="user"&&state.history[i].snap){rollbackSnap=state.history[i].snap;break}}}
+ if(regenNext&&hasAfter){for(var i=idx+1;i<state.history.length;i++){if(state.history[i].role!=="user"){rollbackSnap=state.history[i].snap||null;break}}}
  state.history[idx].content=val;state.history[idx].edited=true;
+ if(isUser){
+  if(!regenNext){
+   for(var j=idx+1;j<state.history.length;j++){if(state.history[j].role!=="user"){state.history[j].regenAction=val;state.history[j].regenHidden=false;break}}
+   persist();$("detailSheet").classList.remove("on");renderAll();sfx("choice");toast("这条行动已保存，后面的剧情不变","up");return;
+  }
+  if(hasAfter)state.history=state.history.slice(0,idx+1);
+  if(rollbackSnap)restoreSnapshot(rollbackSnap);
+  state.choices=[];persist();$("detailSheet").classList.remove("on");renderAll();sfx("regen");
+  sendAction(val,true);
+  return;
+ }
  if(!regenNext){
   if(!hasAfter){var ch=extractChoicesFromText(val);if(ch.length>=2)state.choices=ch}
   persist();$("detailSheet").classList.remove("on");renderAll();sfx("choice");toast("这一段剧情已保存","up");return;
