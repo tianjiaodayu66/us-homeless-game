@@ -120,6 +120,38 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .pill.modelpill{display:inline-flex;align-items:center;gap:7px;max-width:52vw}
 .pill.modelpill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .morebtn{width:100%;margin-top:9px}
+
+/* travel + polish */
+.card{border:1px solid #22365a;border-radius:14px}
+.hero{border-bottom:3px solid var(--amber)}
+.item{border:1px solid #22365a;border-radius:12px}
+.cityitem{cursor:pointer}.cityitem:active{background:#1d2c49}
+.distbadge{flex:0 0 auto;text-align:center;background:#0a101d;border:1px solid var(--line);border-radius:10px;padding:7px 9px;min-width:74px}
+.distbadge b{display:block;color:var(--amber2);font-size:15px}.distbadge span{font-size:10.5px;color:var(--mut)}
+.travelhero{background:#0a101d;border:1px solid var(--amber);border-radius:14px;padding:14px;margin:12px 0;text-align:center}
+.travelhero .big{font-size:34px;font-weight:900;color:var(--amber2);line-height:1.15}
+.travelhero .cap{font-size:11.5px;color:var(--mut);letter-spacing:2px;font-weight:700}
+.routeline{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:800}
+.routeline .pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.routeline .pt:last-child{text-align:right}.routeline .arr{color:var(--amber);font-size:12px;white-space:nowrap}
+.mode{border-radius:12px;align-items:flex-start}
+.mode .ic{flex:0 0 auto;width:42px;height:42px;border-radius:11px;background:#182842;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.mode.sel .ic{background:var(--amber)}
+.mode .ic svg{width:25px;height:25px;stroke:var(--amber2);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mode.sel .ic svg{stroke:#201106}
+.mode .metrics{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.mode .metrics span{font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;background:#182842;color:#ffe2ae;border:1px solid var(--line)}
+.mode.sel .metrics span{background:#0a101d}
+.mode .check{flex:0 0 auto;width:23px;height:23px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#201106;font-weight:900}
+.mode.sel .check{background:var(--amber);border-color:var(--amber)}
+.mode:disabled{opacity:.45;cursor:not-allowed}
+.confirmbox{background:#0a101d;border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:12px}
+.confirmbox h3{margin:0 0 8px;color:var(--amber2);font-size:14px}
+.confirmgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.confirmgrid div{background:#16233c;border-radius:9px;padding:8px 10px}
+.confirmgrid span{display:block;font-size:11px;color:var(--mut)}.confirmgrid b{color:#fff}
+.sheet{border-radius:18px 18px 0 0}.tabs{border-top:1px solid var(--line)}
+.choice{border:1px solid #22365a;border-radius:12px}
 </style></head>
 <body>
 <div class="hero">
@@ -283,10 +315,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 <button class="btn primary block" id="detailClose" style="margin-top:16px">知道了</button></div></div>
 <div class="modal" id="travelModal"><div class="sheet">
 <h2 id="tvTitle">旅行</h2><div class="sub" id="tvSub"></div>
-<div class="route"><span id="tvFrom"></span><span class="arr" id="tvDist"></span><span id="tvTo"></span></div>
+<div class="travelhero"><div class="cap">两地直线距离</div><div class="big" id="tvDist">—</div><div class="sub" id="tvRoad"></div>
+<div class="routeline"><span class="pt" id="tvFrom"></span><span class="arr">─ ● ─→</span><span class="pt" id="tvTo"></span></div></div>
+<h3 style="color:var(--amber2);margin:14px 0 4px">选择出行方式</h3>
 <div id="tvModes"></div>
+<div class="confirmbox" id="tvConfirm"></div>
 <div class="msg" id="tvMsg"></div>
-<button class="btn primary block" id="tvGo" style="margin-top:14px">出发</button>
+<button class="btn primary block" id="tvGo" style="margin-top:14px">确认出发</button>
 <button class="btn block" id="tvCancel" style="margin-top:10px">取消</button>
 </div></div>
 <nav class="tabs" id="tabBar" style="display:none">
@@ -629,19 +664,25 @@ function selectState(a){selState=a;var s=stateOf(a);
  $("mapLabel").textContent=s.z+" "+s.en+"（"+s.a+"）";
  renderMap();}
 function cityItem(c,extra){
- var d=Math.round(distTo(c));
- return '<div class="item"><div class="grow"><div class="t">'+esc(cityName(c))+(c.cap?'<span class="tag">首府</span>':"")
-  +'<span class="tag">'+esc(stateOf(c.s).z)+'</span></div><div class="d">距你约 '+d.toLocaleString()+' 公里'+(c.pop?" · 人口约 "+Math.round(c.pop/10000)+" 万":"")+(extra||"")+'</div></div>'
-  +'<button class="btn small" data-travel="'+esc(c.n)+'|'+c.s+'">旅行</button></div>';
+ var d=distTo(c),here=d<5;
+ return '<div class="item cityitem" data-travel="'+esc(c.n)+'|'+c.s+'" role="button" tabindex="0"><div class="grow"><div class="t">'+esc(cityName(c))+(c.cap?'<span class="tag">首府</span>':"")
+  +'<span class="tag">'+esc(stateOf(c.s).z)+'</span>'+(here?'<span class="tag">当前位置</span>':"")+'</div><div class="d">'
+  +(c.pop?"人口约 "+Math.round(c.pop/10000)+" 万":"")+(extra||"")+'</div></div>'
+  +'<div class="distbadge"><b>'+(here?"0":Math.round(d).toLocaleString())+' 公里</b><span>'+(here?"已在此地":"距你")+'</span></div>'
+  +(here?"":'<button class="btn small primary" data-travelbtn="'+esc(c.n)+'|'+c.s+'">旅行</button>')+'</div>';
 }
-function bindTravel(box){box.querySelectorAll("[data-travel]").forEach(function(b){
- b.addEventListener("click",function(){var p=b.dataset.travel.split("|");
+function bindTravel(box){
+ function go(v){var p=v.split("|");
   var c=GEO_CITIES.filter(function(x){return x.n===p[0]&&x.s===p[1]})[0];
-  if(c)openTravel(c)})})}
+  if(c&&distTo(c)>=5)openTravel(c)}
+ box.querySelectorAll("[data-travel]").forEach(function(el){
+  el.addEventListener("click",function(){go(el.dataset.travel)});
+  el.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();go(el.dataset.travel)}})});
+}
 function renderStateDetail(){
  var box=$("stateDetail");if(!selState){box.innerHTML='<div class="sub" style="margin-top:12px">点地图上的州，这里显示首府、县数和主要城市。全美共 50 州 + 1 特区、3143 个县级行政区（路易斯安那叫教区、阿拉斯加叫自治市镇）。</div>';return}
  var s=stateOf(selState);
- var cs=GEO_CITIES.filter(function(c){return c.s===selState});
+ var cs=GEO_CITIES.filter(function(c){return c.s===selState}).sort(function(a,b){return distTo(a)-distTo(b)});
  box.innerHTML='<h3 style="font-size:16px">'+esc(s.z)+' '+esc(s.en)+'（'+s.a+'）</h3>'
   +'<div class="chips"><span class="chip">首府 '+esc(s.capz)+' '+esc(s.cap)+'</span><span class="chip">'+s.cn+' 个县级区</span></div>'
   +cs.map(function(c){return cityItem(c)}).join("");
@@ -649,8 +690,8 @@ function renderStateDetail(){
 }
 function renderNear(){
  var g=curGeo();
- $("nearSub").textContent="你现在在 "+(g.name||state.city)+"，按直线距离排序，点旅行看真实耗时与花费。";
- var near=GEO_CITIES.slice().sort(function(a,b){return distTo(a)-distTo(b)}).slice(0,8);
+ $("nearSub").textContent="你现在在 "+(g.name||state.city)+"，已按距离由近到远排序，点城市先看距离，再选出行方式。";
+ var near=GEO_CITIES.filter(function(c){return distTo(c)>=5}).sort(function(a,b){return distTo(a)-distTo(b)}).slice(0,8);
  $("nearList").innerHTML=near.map(function(c){return cityItem(c)}).join("");
  bindTravel($("nearList"));
 }
@@ -667,52 +708,107 @@ function renderCityList(){
  bindTravel($("cityList"));
  var mb=$("cityMore");if(mb)mb.addEventListener("click",function(){cityLimit+=20;renderCityList()});
 }
+/* 出行方式数据表：routeFactor=路线距离/直线距离，speedKmh=移动均速，
+   fixedHours=候车/安检/接驳等固定耗时，baseFare+perKm=票价模型，minFare=最低价。
+   新增字段说明见交付报告；旧存档无需迁移（pendingMode 仅为界面状态）。 */
+var MODE_ICONS={
+ walk:'<svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M12 8l-2.5 4L12 15l1 5M9.5 12L6 14M12 15l3 2 1 4M12 8l3 2 2.5 1"/></svg>',
+ hitch:'<svg viewBox="0 0 24 24"><path d="M7 21V11a2 2 0 0 1 4 0v2l4.5-4.5a2 2 0 0 1 3 2.6L14 16a4 4 0 0 1-3 1.6H9"/><path d="M4 21h3"/></svg>',
+ car:'<svg viewBox="0 0 24 24"><path d="M4 16l1.5-6A2 2 0 0 1 7.4 8.5h9.2A2 2 0 0 1 18.5 10L20 16"/><path d="M3 16h18v4h-2.5M3 20h2.5"/><circle cx="7.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/></svg>',
+ bus:'<svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="15" rx="2.5"/><path d="M4 11h16M8 21l1.5-2.5M16 21l-1.5-2.5"/><circle cx="8" cy="15" r=".6"/><circle cx="16" cy="15" r=".6"/></svg>',
+ plane:'<svg viewBox="0 0 24 24"><path d="M3 12l18-7-5 7 5 7z"/><path d="M8 12h8M6 9l-2-4M6 15l-2 4"/></svg>'};
 var MODES=[
- {id:"walk",ic:"🚶",name:"步行 / 搭顺风车",kmh:55,cost:function(d){return 0},note:"最省钱，全靠运气和腿，路上可能被警察拦、被好心人载一程"},
- {id:"bus",ic:"🚌",name:"灰狗巴士 Greyhound",kmh:75,cost:function(d){return Math.max(15,Math.round(d*0.09))},note:"流浪者最常用的长途方式，车站能过夜"},
- {id:"train",ic:"🚆",name:"火车 Amtrak",kmh:95,cost:function(d){return Math.max(25,Math.round(d*0.14))},note:"舒服些，班次少，有些线路要转车"},
- {id:"car",ic:"🚗",name:"开车（需有车）",kmh:105,cost:function(d){return Math.round(d*0.11)},note:"油钱+过路费；背包里没车的话剧情里会出问题"}
+ {id:"walk",name:"步行",routeFactor:1.15,speedKmh:4.6,fixedHours:0,baseFare:0,perKm:0,minFare:0,
+  note:"不花路费，靠双腿赶路；长途要很多天，路上吃住另算"},
+ {id:"hitch",name:"顺风车",routeFactor:1.25,speedKmh:65,fixedHours:2,baseFare:0,perKm:0,minFare:0,
+  note:"不花路费，但等车全靠运气，可能被分段载、绕路或半路放下"},
+ {id:"car",name:"自驾",routeFactor:1.22,speedKmh:88,fixedHours:.4,baseFare:6,perKm:.13,minFare:10,
+  note:"按油费和过路费估算；需要有能开的车，累了要停车休息"},
+ {id:"bus",name:"长途大巴",routeFactor:1.28,speedKmh:72,fixedHours:1.5,baseFare:8,perKm:.085,minFare:15,
+  note:"流浪者最常用的长途方式，含进站候车和中途停站"},
+ {id:"plane",name:"飞机",routeFactor:1.02,speedKmh:760,fixedHours:3.5,baseFare:65,perKm:.11,minFare:89,minKm:300,
+  note:"最快，含去机场、安检、候机和落地接驳；300 公里内不开航线估算"}
 ];
+function modeById(id){return MODES.filter(function(m){return m.id===id})[0]||MODES[3]}
+function isOverseas(a){return a==="AK"||a==="HI"||a==="PR"}
+function modeAvailability(m,c){
+ var g=curGeo(),d=distTo(c);
+ if(isOverseas(g.state)!==isOverseas(c.s)||(isOverseas(c.s)&&g.state!==c.s))
+  return m.id==="plane"?{ok:true}:{ok:false,why:"跨海/跨洋路段只能坐飞机"};
+ if(m.minKm&&d<m.minKm)return{ok:false,why:"距离太近，不适合坐飞机"};
+ return{ok:true}}
+/* 行程计算：直线距离→路线距离→移动耗时+固定耗时+休息/等待→总耗时；费用=起步价+每公里价×路线距离（取最低价） */
+function calcTrip(m,c){
+ var straight=distTo(c),route=straight*m.routeFactor,move=route/m.speedKmh,extra=m.fixedHours;
+ if(m.id==="walk")extra+=Math.floor(move/10)*9;              /* 每走约10小时，睡一晚约9小时 */
+ else if(m.id==="hitch")extra+=Math.min(14,straight/280)+Math.floor(move/11)*7; /* 等车随距离增加+过夜 */
+ else if(m.id==="car")extra+=Math.floor(route/320)*.35+Math.floor(move/10)*8;   /* 加油休息+过夜 */
+ else if(m.id==="bus")extra+=Math.floor(route/420)*.6;      /* 中途停站 */
+ var hours=move+extra;
+ var cost=m.perKm?Math.max(m.minFare,Math.round(m.baseFare+route*m.perKm)):0;
+ return{straight:straight,route:route,hours:hours,cost:cost,
+  days:Math.max(0,Math.ceil(hours/24)- (hours%24===0?1:0))}}
 function fmtDur(h){if(h<1)return Math.round(h*60)+" 分钟";
  if(h<24)return (Math.round(h*10)/10)+" 小时";
- var d=Math.floor(h/24),r=Math.round(h%24);return d+" 天"+(r?" "+r+" 小时":"")}
+ var d=Math.floor(h/24),r=Math.round(h%24);if(r===24){d++;r=0}
+ return d+" 天"+(r?" "+r+" 小时":"")}
 function openTravel(c){
  var g=curGeo(),d=distTo(c);
- if(d<5){showView("story");return}
+ if(d<5)return;
  pendingCity=c;
+ if(!MODES.some(function(m){return m.id===pendingMode}))pendingMode="bus";
+ /* 当前所选方式若不可用（如跨海选了步行），自动切到第一个可用方式 */
+ if(!modeAvailability(modeById(pendingMode),c).ok)
+  pendingMode=(MODES.filter(function(m){return modeAvailability(m,c).ok})[0]||MODES[3]).id;
  $("tvTitle").textContent="前往 "+cityName(c);
- $("tvSub").textContent=stateOf(c.s).z+" · "+(c.cap?"州首府 · ":"")+"真实距离、真实耗时，路上会消耗饱腹与精神。";
+ $("tvSub").textContent=stateOf(c.s).z+" · "+(c.cap?"州首府 · ":"")+"先看距离，再选怎么去。";
  $("tvFrom").textContent=g.name||state.city;
  $("tvTo").textContent=c.z||c.n;
- $("tvDist").textContent="— "+Math.round(d).toLocaleString()+" 公里 —";
+ $("tvDist").textContent=Math.round(d).toLocaleString()+" 公里";
+ $("tvRoad").textContent="公路路线约 "+Math.round(d*1.25).toLocaleString()+" 公里（随出行方式略有不同）";
  hideMsg($("tvMsg"));
- renderModes(d);
+ renderModes();
  $("travelModal").classList.add("on");
 }
-function renderModes(d){
+function renderModes(){
+ var c=pendingCity;if(!c)return;
  $("tvModes").innerHTML=MODES.map(function(m){
-  var h=d/m.kmh+(m.id==="walk"?d/700*8:2);
-  var cost=m.cost(d);
-  return '<button class="mode'+(pendingMode===m.id?" sel":"")+'" data-mode="'+m.id+'"><span class="ic">'+m.ic+'</span>'
-   +'<span class="grow"><span class="t">'+m.name+'</span><div class="d">'+m.note+'</div></span>'
-   +'<span style="text-align:right"><b>'+fmtDur(h)+'</b><div class="d">'+(cost?"约 $"+cost:"免费")+'</div></span></button>'}).join("");
+  var av=modeAvailability(m,c),t=calcTrip(m,c),sel=pendingMode===m.id;
+  return '<button class="mode'+(sel?" sel":"")+'" data-mode="'+m.id+'"'+(av.ok?"":" disabled")+'>'
+   +'<span class="ic">'+MODE_ICONS[m.id]+'</span>'
+   +'<span class="grow"><span class="t">'+m.name+'</span><div class="d">'+(av.ok?m.note:av.why)+'</div>'
+   +(av.ok?'<span class="metrics"><span>路线约 '+Math.round(t.route).toLocaleString()+' 公里</span><span>约 '+fmtDur(t.hours)+'</span><span>'+(t.cost?"路费约 $"+t.cost:"路费免费")+'</span></span>':"")
+   +'</span><span class="check">'+(sel?"✓":"")+'</span></button>'}).join("");
  $("tvModes").querySelectorAll("[data-mode]").forEach(function(b){
-  b.addEventListener("click",function(){pendingMode=b.dataset.mode;renderModes(d)})});
+  b.addEventListener("click",function(){pendingMode=b.dataset.mode;hideMsg($("tvMsg"));renderModes()})});
+ renderTravelConfirm();
+}
+function renderTravelConfirm(){
+ var c=pendingCity;if(!c)return;
+ var m=modeById(pendingMode),t=calcTrip(m,c),money=Number(state.stats.money)||0;
+ var afford=t.cost<=money;
+ $("tvConfirm").innerHTML='<h3>行程确认</h3><div class="confirmgrid">'
+  +'<div><span>距离</span><b>'+Math.round(t.straight).toLocaleString()+' 公里</b></div>'
+  +'<div><span>出行方式</span><b>'+m.name+'</b></div>'
+  +'<div><span>预估耗时</span><b>'+fmtDur(t.hours)+'</b></div>'
+  +'<div><span>预估路费</span><b>'+(t.cost?"$"+t.cost:"免费")+'</b></div></div>'
+  +'<div class="sub" style="margin-top:8px">你现在有 $'+money.toFixed(2)
+  +(afford?"，够付这趟路费。":"，还差 $"+(t.cost-money).toFixed(2)+"，可以改步行或顺风车。")
+  +'路上会消耗饱腹、精神和体力。</div>';
+ $("tvGo").textContent="确认出发 · "+m.name+(t.cost?" · $"+t.cost:" · 免费");
 }
 function doTravel(){
  var c=pendingCity;if(!c)return;
- var g=curGeo(),d=distTo(c);
- var m=MODES.filter(function(x){return x.id===pendingMode})[0];
- var hours=d/m.kmh+(m.id==="walk"?d/700*8:2);
- var cost=m.cost(d),s=state.stats;
- if(cost>0&&s.money<cost){
-  showMsg($("tvMsg"),"钱不够：这趟约需 $"+cost+"，你只有 $"+Number(s.money).toFixed(2)+"。先赚点钱，或改步行/搭车。","err");return}
+ var g=curGeo(),m=modeById(pendingMode),t=calcTrip(m,c),s=state.stats;
+ if(!modeAvailability(m,c).ok){showMsg($("tvMsg"),modeAvailability(m,c).why+"，换一种出行方式。","err");return}
+ if(t.cost>0&&s.money<t.cost){
+  showMsg($("tvMsg"),"钱不够：这趟约需 $"+t.cost+"，你只有 $"+Number(s.money).toFixed(2)+"。先赚点钱，或改步行/顺风车。","err");return}
  var __before=statSnapshot();sfx("travel");
- var days=Math.floor(hours/24);
- s.money=Math.round((s.money-cost)*100)/100;
- s.hunger=Math.max(0,Math.round(s.hunger-Math.min(45,hours*1.1)));
- s.mind=Math.max(0,Math.round(s.mind-Math.min(25,hours*0.5)));
- s.health=Math.max(1,Math.round(s.health-Math.min(12,hours*0.22)));
+ var days=t.days;
+ s.money=Math.round((s.money-t.cost)*100)/100;
+ s.hunger=Math.max(0,Math.round(s.hunger-Math.min(45,t.hours*1.1)));
+ s.mind=Math.max(0,Math.round(s.mind-Math.min(25,t.hours*.5)));
+ s.health=Math.max(1,Math.round(s.health-Math.min(12,t.hours*.22)));
  state.day+=days;
  var from=g.name||state.city,to=c.z||c.n;
  state.city=to;state.location=to+" · 街头";
@@ -720,8 +816,8 @@ function doTravel(){
  var stops=GEO_CITIES.filter(function(x){return x.n!==c.n})
   .sort(function(a,b){return haversine((g.lat+c.lat)/2,(g.lng+c.lng)/2,a.lat,a.lng)-haversine((g.lat+c.lat)/2,(g.lng+c.lng)/2,b.lat,b.lng)})
   .slice(0,2).map(function(x){return x.z||x.n}).join("、");
- pushTurn("ai","你从"+from+"出发，"+m.name+"，全程约 "+Math.round(d).toLocaleString()+" 公里，路上花了 "+fmtDur(hours)
-  +(cost?"，花掉 $"+cost:"，没花钱")+"，途经"+stops+"一带。饿着肚子、浑身酸痛，你终于抵达"+to+"（"+stateOf(c.s).z+"）。"
+ pushTurn("ai","你从"+from+"出发，"+m.name+"前往"+to+"，两地相距约 "+Math.round(t.straight).toLocaleString()+" 公里，路上花了 "+fmtDur(t.hours)
+  +(t.cost?"，路费花掉 $"+t.cost:"，没花路费")+"，途经"+stops+"一带。饿着肚子、浑身酸痛，你终于抵达"+to+"（"+stateOf(c.s).z+"）。"
   +(days?" 日子已经过去 "+days+" 天。":"")+"陌生的街道、陌生的规矩，今晚睡哪、明天吃什么，都得重新摸索。");
  state.choices=["先找今晚能睡的地方（桥洞/营地/收容所）","去救济站或食物银行打听消息","沿街走走，摸清这座城市的街头规矩","找零工聚集点碰运气，先赚点钱"];
  persist();$("travelModal").classList.remove("on");renderAll();showView("story");statPopups(__before);
