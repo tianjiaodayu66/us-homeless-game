@@ -297,7 +297,7 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 .quickjump.open .qj-main{background:#c1271b;border-color:#c1271b}
 .quickjump.open .qj-main svg{transform:rotate(45deg)}
 .qj-main:active{transform:translateY(1px)}
-.turn.qj-flash{outline:2px solid #c1271b;outline-offset:3px;border-radius:6px}
+.qj-flash{outline:2px solid #c1271b;outline-offset:3px;border-radius:6px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
@@ -348,7 +348,7 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 <section class="view" id="view-story">
 
 <div class="topbar"><span class="pill modelpill" id="pillModel"></span><span class="pill" id="pillLoc">洛杉矶</span><span class="pill" id="pillDay">第 1 天</span><span class="grow"></span><button class="btn small" id="btnNewGame">新开局</button></div>
-<div class="card"><h2>个人面板</h2><div id="statsBox" style="margin-top:10px"></div><div class="chips" id="chipsBox"></div></div>
+<div class="card" id="statsCard"><h2>个人面板</h2><div id="statsBox" style="margin-top:10px"></div><div class="chips" id="chipsBox"></div></div>
 <div class="card"><h2>剧情</h2><div id="storyBox"></div><div id="choiceBox"></div>
 <div class="genbar" id="loadingBox" style="display:none"><span><span class="spin"></span><span id="loadInfo">AI 正在推演… 0秒</span></span><button class="btn small danger" id="btnCancelGen">取消生成</button></div></div>
 <div class="card actiondock">
@@ -484,8 +484,10 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 </div></div>
 <div class="quickjump" id="quickJump">
 <div class="qj-menu" id="quickJumpMenu" aria-hidden="true">
-<button class="qj-item" id="qjProfile" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg></span>个人面板</button>
+<button class="qj-item" id="qjStats" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-4"/><path d="M3 18h18"/></svg></span>个人面板1</button>
+<button class="qj-item" id="qjProfile" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg></span>个人面板2</button>
 <button class="qj-item" id="qjLatest" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><path d="M12 4v13M6 12l6 6 6-6"/><path d="M5 21h14"/></svg></span>最新剧情</button>
+<button class="qj-item" id="qjBag" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.5 12a2 2 0 0 1-2 1.8h-7A2 2 0 0 1 6.5 20z"/><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4"/></svg></span>背包</button>
 </div>
 <button class="qj-main" id="quickJumpBtn" type="button" aria-label="快捷跳转" aria-expanded="false" aria-controls="quickJumpMenu" title="快捷跳转"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
@@ -707,7 +709,7 @@ function showView(name){
  var qj=$("quickJump");if(qj){qj.style.display=(name==="story"&&inGame)?"flex":"none";if(name!=="story")setQuickJump(false)}
 }
 document.querySelectorAll(".tab").forEach(function(t){t.addEventListener("click",function(){sfx("tab");showView(t.dataset.view)})});
-/* 快捷跳转浮钮：展开/收起、跳个人面板、跳最新剧情 */
+/* 快捷跳转浮钮：展开/收起、个人面板1（剧情页数值面板）、个人面板2（角色页身份面板）、最新剧情、背包 */
 function setQuickJump(open){
  var qj=$("quickJump");if(!qj)return;
  qj.classList.toggle("open",!!open);
@@ -717,9 +719,17 @@ function setQuickJump(open){
 $("quickJumpBtn").addEventListener("click",function(e){e.stopPropagation();setQuickJump(!$("quickJump").classList.contains("open"))});
 document.addEventListener("click",function(e){var qj=$("quickJump");if(qj&&qj.classList.contains("open")&&!qj.contains(e.target))setQuickJump(false)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")setQuickJump(false)});
+$("qjStats").addEventListener("click",function(){
+ setQuickJump(false);
+ var c=$("statsCard");
+ if(c){c.scrollIntoView({behavior:"smooth",block:"start"});c.classList.add("qj-flash");setTimeout(function(){c.classList.remove("qj-flash")},1400)}
+});
 $("qjProfile").addEventListener("click",function(){
  setQuickJump(false);sfx("tab");showView("chars");
  requestAnimationFrame(function(){var c=$("profileCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})});
+});
+$("qjBag").addEventListener("click",function(){
+ setQuickJump(false);sfx("tab");showView("bag");
 });
 $("qjLatest").addEventListener("click",function(){
  setQuickJump(false);
