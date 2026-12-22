@@ -694,13 +694,18 @@ function renderStory(){
  else{var _off=Math.max(0,state.history.length-30);
   box.innerHTML=(_off?'<div class="sub" style="text-align:center;padding:8px">只显示最近 30 条，更早的 '+_off+' 条已保存在存档与记忆摘要中。</div>':"")
   +state.history.slice(_off).map(function(h,j){var i=_off+j;
-  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button>':"")+'</div>';
+  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情 · 长按可编辑")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button> <button class="regenbtn" data-edit="'+i+'">✎ 编辑剧情</button>':"")+'</div>';
  }).join("");
   box.querySelectorAll("[data-regen]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();confirmRegen(Number(b.dataset.regen))})});
+  box.querySelectorAll("[data-edit]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();openEditTurn(Number(b.dataset.edit))})});
   box.querySelectorAll(".turn[data-idx]").forEach(function(el){var idx=Number(el.dataset.idx);if(!state.history[idx]||state.history[idx].role==="user")return;var tm=null;
-   el.addEventListener("touchstart",function(){tm=setTimeout(function(){confirmRegen(idx)},550)},{passive:true});
-   ["touchend","touchmove","touchcancel"].forEach(function(ev){el.addEventListener(ev,function(){clearTimeout(tm)},{passive:true})});
-   el.addEventListener("contextmenu",function(e){e.preventDefault();confirmRegen(idx)});});}
+   var arm=function(e){if(e.target&&e.target.closest&&e.target.closest("button"))return;clearTimeout(tm);tm=setTimeout(function(){if(navigator.vibrate)navigator.vibrate(15);openEditTurn(idx)},550)};
+   var disarm=function(){clearTimeout(tm)};
+   el.addEventListener("touchstart",arm,{passive:true});
+   ["touchend","touchmove","touchcancel"].forEach(function(ev){el.addEventListener(ev,disarm,{passive:true})});
+   el.addEventListener("mousedown",arm);
+   ["mouseup","mouseleave"].forEach(function(ev){el.addEventListener(ev,disarm)});
+   el.addEventListener("contextmenu",function(e){e.preventDefault();openEditTurn(idx)});});}
  var cb=$("choiceBox");
  if(state.choices&&state.choices.length){
   cb.innerHTML='<div class="divider">选择你的行动</div>'+state.choices.map(function(c,i){
@@ -1437,18 +1442,60 @@ function confirmRegen(idx){
  openSheet('<h2>重新生成这一段？</h2><div class="sub" style="margin:8px 0 14px">会用上一条行动重新生成，替换这段剧情'+(hasAfter?"，并删掉它后面的剧情":"")+'，面板数值随新剧情更新。</div><button class="btn primary block" id="regenGo">重新生成</button>');
  var go=$("regenGo");if(go)go.addEventListener("click",function(){$("detailSheet").classList.remove("on");regenerate(idx)});
 }
+function extractChoicesFromText(text){
+ var found=[];
+ String(text||"").split("\n").forEach(function(line){
+  var mm=line.match(/^\s*(?:选项)?\s*[1-9]\s*[.、:：)]\s*(.+)$/);
+  if(mm&&mm[1].length>2&&mm[1].length<90)found.push(mm[1].trim());
+ });
+ return found.slice(0,5);
+}
+function openEditTurn(idx){
+ if(sending||!state.history[idx]||state.history[idx].role==="user")return;
+ var hasAfter=idx<state.history.length-1;
+ openSheet('<h2>编辑这一段剧情</h2><div class="sub" style="margin:8px 0 10px">直接改下面的文字。点「保存修改并重新生成下一段」，AI 会以你改完的版本为准紧接着续写'+(hasAfter?'，<b>并删掉这一段后面的剧情</b>':'')+'；面板数值或记忆与改完的剧情冲突时，也以改完的剧情为准。</div><textarea id="editTurnText" style="min-height:42dvh;line-height:1.8" placeholder="把这一段剧情改成你想要的样子…"></textarea><div class="sub" id="editTurnCount" style="margin:6px 0 10px"></div><button class="btn primary block" id="editRegenGo">保存修改并重新生成下一段</button><button class="btn block" id="editSaveOnly" style="margin-top:9px">只保存修改，不生成</button><button class="btn block" id="editRegenThis" style="margin-top:9px">不保存，重新生成本段</button><button class="btn block" id="editCancel" style="margin-top:9px">取消</button>');
+ var ta=$("editTurnText");if(!ta)return;
+ ta.value=cleanStory(state.history[idx].content);
+ var upd=function(){$("editTurnCount").textContent="共 "+ta.value.length+" 字"};
+ ta.addEventListener("input",upd);upd();
+ $("editRegenGo").addEventListener("click",function(){saveEditedTurn(idx,true)});
+ $("editSaveOnly").addEventListener("click",function(){saveEditedTurn(idx,false)});
+ $("editRegenThis").addEventListener("click",function(){$("detailSheet").classList.remove("on");confirmRegen(idx)});
+ $("editCancel").addEventListener("click",function(){$("detailSheet").classList.remove("on")});
+ ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length)}catch(e){}
+}
+function saveEditedTurn(idx,regenNext){
+ if(sending||!state.history[idx]||state.history[idx].role==="user")return;
+ var ta=$("editTurnText");if(!ta)return;
+ var val=ta.value.trim();
+ if(!val){toast("剧情不能为空，改完再保存","down");ta.focus();return}
+ if(regenNext&&(!config.base||!config.model)){toast("还没配置 API 地址/模型，先点「只保存修改」","down");return}
+ var hasAfter=idx<state.history.length-1;
+ var rollbackSnap=null;
+ if(regenNext&&hasAfter){for(var i=idx+1;i<state.history.length;i++){if(state.history[i].role!=="user"&&state.history[i].snap){rollbackSnap=state.history[i].snap;break}}}
+ state.history[idx].content=val;state.history[idx].edited=true;
+ if(!regenNext){
+  if(!hasAfter){var ch=extractChoicesFromText(val);if(ch.length>=2)state.choices=ch}
+  persist();$("detailSheet").classList.remove("on");renderAll();sfx("choice");toast("这一段剧情已保存","up");return;
+ }
+ if(hasAfter)state.history=state.history.slice(0,idx+1);
+ if(rollbackSnap)restoreSnapshot(rollbackSnap);
+ state.choices=[];persist();$("detailSheet").classList.remove("on");renderAll();sfx("regen");
+ sendAction("（上一段剧情已被玩家手动修改，以修改后的版本为唯一事实依据：不要恢复、不要提及修改前的说法，面板数值、长期记忆或更早剧情与修改后版本冲突时一律以修改后版本为准，并在末尾JSON里把面板修正到与修改后剧情一致。请紧接修改后的上一段剧情续写下一段，不要重复上一段内容，不要替玩家做重大决定，推进一小段时间后给出3到4个行动选项。）",false,{hidden:true});
+}
 function regenerate(idx){
  sfx("regen");
  if(sending||!state.history[idx]||state.history[idx].role==="user")return;
- var snap=state.history[idx].snap||null,action="";
- for(var i=idx-1;i>=0;i--){if(state.history[i].role==="user"){action=state.history[i].content;break}}
+ var turn=state.history[idx],snap=turn.snap||null,action=turn.regenAction||"",hidden=!!turn.regenHidden;
+ if(!action){for(var i=idx-1;i>=0;i--){if(state.history[i].role==="user"){action=state.history[i].content;break}}}
  if(!action)action="（不做特别行动，让剧情自然继续推进）";
  state.history=state.history.slice(0,idx);
  restoreSnapshot(snap);state.choices=[];persist();renderAll();
- sendAction(action,true);
+ sendAction(action,true,{hidden:hidden});
 }
-var sending=false,lastFailedAction="";
-function sendAction(action,isRetry){
+var sending=false,lastFailedAction="",lastFailedHidden=false;
+function sendAction(action,isRetry,opts){
+ opts=opts||{};
  action=String(action||"").trim();
  if(sending)return;
  if(!action){showMsg($("gameMsg"),"先写下你的行动，或点一个选项。","err");return}
@@ -1459,7 +1506,7 @@ function sendAction(action,isRetry){
  var tick=setInterval(function(){$("loadInfo").textContent="AI 正在推演… "+Math.round((Date.now()-t0)/1000)+"秒 · 已收到 "+chars+" 字"},500);
  $("loadInfo").textContent="AI 正在推演… 0秒 · 已收到 0 字";
  var lastH=state.history[state.history.length-1];
- if(!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
+ if(!opts.hidden&&!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
  var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
@@ -1467,12 +1514,13 @@ function sendAction(action,isRetry){
   .replace(/\{\{state\}\}/g,stateText())
   .replace(/\{\{memory\}\}/g,String(state.memory||"（无）").slice(0,1200));
  var msgs=[{role:"system",content:sys}];
- state.history.slice(-13,-1).forEach(function(h){
-  msgs.push({role:h.role==="user"?"user":"assistant",content:(h.role==="user"?String(h.content):cleanStory(h.content)).slice(0,1500)});
+ var _ctx=opts.hidden?state.history.slice(-13):state.history.slice(-13,-1);
+ _ctx.forEach(function(h,_ci){
+  msgs.push({role:h.role==="user"?"user":"assistant",content:(h.role==="user"?String(h.content):cleanStory(h.content)).slice(0,_ci===_ctx.length-1?6000:1500)});
  });
  msgs.push({role:"user",content:userMsg});
  var liveIdx=state.history.length;
- pushTurn("ai","…");if(state.history[liveIdx])state.history[liveIdx].snap=snapshotState();renderStory();
+ pushTurn("ai","…");if(state.history[liveIdx]){state.history[liveIdx].snap=snapshotState();state.history[liveIdx].regenAction=action;state.history[liveIdx].regenHidden=!!opts.hidden}renderStory();
  var lastPaint=0;
  callChat(msgs,function(partial){
   thinking=false;chars=partial.length;
@@ -1492,7 +1540,7 @@ function sendAction(action,isRetry){
  })
  .catch(function(e){
   state.history.splice(liveIdx,1);
-  lastFailedAction=action;
+  lastFailedAction=action;lastFailedHidden=!!opts.hidden;
   showMsg($("gameMsg"),friendlyErr(e),"err");
   $("btnRetry").style.display="block";
   persist();renderAll();
@@ -1501,7 +1549,7 @@ function sendAction(action,isRetry){
 }
 $("btnSend").addEventListener("click",function(){var v=$("actionInput").value;$("actionInput").value="";sendAction(v)});
 $("btnCancelGen").addEventListener("click",function(){if(__curCancel)__curCancel()});
-$("btnRetry").addEventListener("click",function(){if(lastFailedAction)sendAction(lastFailedAction,true)});
+$("btnRetry").addEventListener("click",function(){if(lastFailedAction)sendAction(lastFailedAction,true,{hidden:lastFailedHidden})});
 $("btnContinue").addEventListener("click",function(){sendAction("（不做特别行动，让剧情自然继续推进）")});
 $("btnSummary").addEventListener("click",function(){
  if(!config.base||!config.model){showMsg($("gameMsg"),"先配置 API。","err");return}
