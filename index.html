@@ -273,7 +273,11 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 .toast{background:#111110;border:1px solid #111110;border-left:4px solid #c1271b;color:#f7f2e7;border-radius:6px}
 .toast b{color:#fff}
 .genbar{background:#f4efe4;border:1px solid #141310;color:#141310;border-radius:8px}
-.spin{border-color:#d8d0bf;border-top-color:#c1271b}
+.spin{border-color:#d8d0bf;border-top-color:#c1271b;animation:spinrot .8s linear infinite}
+@keyframes spinrot{to{transform:rotate(360deg)}}
+.turn.searching{border-left:4px solid #c1271b;background:#fdf3f2}
+.turn.searching .story{color:#c1271b;font-weight:700}
+.turn.searching .story:before{content:"";display:inline-block;width:15px;height:15px;border:2px solid #d8d0bf;border-top-color:#c1271b;border-radius:50%;vertical-align:-3px;margin-right:8px;animation:spinrot .8s linear infinite}
 .modelcard.sel{border:2px solid #c1271b;background:#fdf3f2}
 .modelcard .ck{border-color:#141310;color:#fff}.modelcard.sel .ck{background:#c1271b}
 .curmodel{background:#fff;border:1px solid #d8d0bf;border-radius:8px}
@@ -717,7 +721,7 @@ function renderStory(){
  else{var _off=Math.max(0,state.history.length-30);
   box.innerHTML=(_off?'<div class="sub" style="text-align:center;padding:8px">只显示最近 30 条，更早的 '+_off+' 条已保存在存档与记忆摘要中。</div>':"")
   +state.history.slice(_off).map(function(h,j){var i=_off+j;
-  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动 · 长按可编辑":"剧情 · 长按可编辑")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button> <button class="regenbtn" data-edit="'+i+'">✎ 编辑剧情</button>':'<button class="regenbtn" data-edit="'+i+'">✎ 编辑行动</button>')+'</div>';
+  return '<div class="turn '+(h.role==="user"?"me":"")+(_searchPhase&&i===_liveStoryIdx?" searching":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动 · 长按可编辑":"剧情 · 长按可编辑")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button> <button class="regenbtn" data-edit="'+i+'">✎ 编辑剧情</button>':'<button class="regenbtn" data-edit="'+i+'">✎ 编辑行动</button>')+'</div>';
  }).join("");
   box.querySelectorAll("[data-regen]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();confirmRegen(Number(b.dataset.regen))})});
   box.querySelectorAll("[data-edit]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();openEditTurn(Number(b.dataset.edit))})});
@@ -1083,7 +1087,27 @@ var searchCfg=load(LS.search,null)||{on:true,auto:true,provider:"keenable",key:"
 if(searchCfg.on==null)searchCfg.on=true;
 if(searchCfg.auto==null)searchCfg.auto=true;
 if(!searchCfg.provider)searchCfg.provider="keenable";
-var _searchPhase="",_searchCache={};
+var _searchPhase="",_searchCache={},_liveStoryIdx=-1;
+function showSearchingInStory(query){
+ _searchPhase="正在联网搜索中…";
+ var txt="正在联网搜索中…"+(query?"\n搜索词："+query:"");
+ if(_liveStoryIdx>=0&&state.history[_liveStoryIdx]&&state.history[_liveStoryIdx].role!=="user"){
+  state.history[_liveStoryIdx].content=txt;
+  var turn=document.querySelector('.turn[data-idx="'+_liveStoryIdx+'"]');
+  if(turn){turn.classList.add("searching");var node=turn.querySelector(".story");if(node)node.textContent=txt;
+   turn.scrollIntoView({block:"nearest",behavior:"smooth"});}
+  else renderStory();
+ }
+ var li=$("loadInfo");if(li)li.textContent=_searchPhase;
+}
+function clearSearchingInStory(nextText){
+ _searchPhase="";
+ if(_liveStoryIdx>=0&&state.history[_liveStoryIdx]&&state.history[_liveStoryIdx].role!=="user"){
+  if(nextText!=null)state.history[_liveStoryIdx].content=nextText;
+  var turn=document.querySelector('.turn[data-idx="'+_liveStoryIdx+'"]');
+  if(turn){turn.classList.remove("searching");if(nextText!=null){var node=turn.querySelector(".story");if(node)node.textContent=nextText}}
+ }
+}
 function searchSave(){save(LS.search,searchCfg)}
 function searchSyncUI(){var a=$("searchOn"),b=$("searchAuto"),pr=$("searchProvider"),k=$("searchKey");if(!a)return;
  a.checked=!!searchCfg.on;b.checked=!!searchCfg.auto;pr.value=searchCfg.provider||"keenable";k.value=searchCfg.key||""}
@@ -1158,14 +1182,14 @@ function preSearch(action,opts){
  var q=explicit?explicit[1]:a.replace(/帮我|请|联网|上网查|搜索一下|搜索|搜一下|查一下|查查/g,"").trim();
  if(q.length<2)q=a;
  if(/天气|附近|当地|这里|救济站|庇护所|食物银行/.test(q)&&state.city&&q.indexOf(state.city)<0)q=q+" "+state.city;
- _searchPhase="正在联网搜索…";
+ showSearchingInStory(q);
  return webSearch(q).then(function(res){
-  _searchPhase="";
+  clearSearchingInStory("AI 正在推演…");
   if(!res)return "";
   toast("已联网搜索，AI 带着真实资料推演","up");
   return searchInjectText(q,res);
  }).catch(function(e){
-  _searchPhase="";
+  clearSearchingInStory("AI 正在推演…");
   toast("联网搜索失败，已按原剧情继续","down");
   return "";
  });
@@ -1181,13 +1205,13 @@ function callChatWithSearch(msgs,onDelta,onThink){
  return callChat(msgs,onDelta,onThink).then(function(raw){
   var q=searchCfg.on?extractSearchRequest(raw):"";
   if(!q)return String(raw||"").replace(/【\s*需要联网搜索\s*[:：][^】]*】/g,"");
-  _searchPhase="模型请求联网搜索，正在查…";
+  showSearchingInStory(q);
   return webSearch(q).then(function(res){
-   _searchPhase="";
+   clearSearchingInStory("AI 正在推演…");
    var tail=res?searchInjectText(q,res):"联网搜索没有查到结果。";
    return callChat(msgs.concat([{role:"user",content:tail+"\n请基于以上信息直接输出本回合中文剧情正文、选项和末尾JSON，不要再请求联网搜索，不要提搜索过程。"}]),onDelta,onThink);
   }).catch(function(){
-   _searchPhase="";
+   clearSearchingInStory("AI 正在推演…");
    return callChat(msgs.concat([{role:"user",content:"联网搜索失败，请直接按剧情继续输出本回合中文剧情、选项和末尾JSON，不要再请求联网搜索。"}]),onDelta,onThink);
   });
  });
@@ -1718,16 +1742,16 @@ function sendAction(action,isRetry,opts){
   msgs.push({role:h.role==="user"?"user":"assistant",content:(h.role==="user"?String(h.content):cleanStory(h.content)).slice(0,_ci===_ctx.length-1?6000:1500)});
  });
  msgs.push({role:"user",content:userMsg});
- var liveIdx=state.history.length;
+ var liveIdx=state.history.length;_liveStoryIdx=liveIdx;
  pushTurn("ai","…");if(state.history[liveIdx]){state.history[liveIdx].snap=snapshotState();state.history[liveIdx].regenAction=action;state.history[liveIdx].regenHidden=!!opts.hidden}renderStory();
  var lastPaint=0;
  preSearch(action,opts).then(function(inject){if(inject)msgs[msgs.length-1].content+="\n\n"+inject;return callChatWithSearch(msgs,function(partial){
   thinking=false;chars=partial.length;
-  var txt=/需要联网搜索/.test(partial)?"正在联网搜索…":(cleanStory(partial)||"…");
+  var txt=/需要联网搜索/.test(partial)?"正在联网搜索中…":(cleanStory(partial)||"…");
   state.history[liveIdx].content=txt;
   var now=Date.now();if(now-lastPaint<90)return;lastPaint=now;
-  var node=document.querySelector('.turn[data-idx="'+liveIdx+'"] .story');
-  if(node)node.textContent=txt;else renderStory();
+  var turnEl=document.querySelector('.turn[data-idx="'+liveIdx+'"]');
+  if(turnEl){turnEl.classList.toggle("searching",txt.indexOf("正在联网搜索中")===0);var node=turnEl.querySelector(".story");if(node)node.textContent=txt;else renderStory()}else renderStory();
  },function(){thinking=true})})
  .then(function(raw){
   var __before=statSnapshot();
@@ -1744,7 +1768,7 @@ function sendAction(action,isRetry,opts){
   $("btnRetry").style.display="block";
   persist();renderAll();
  })
- .finally(function(){clearInterval(tick);sending=false;$("btnSend").disabled=false;$("loadingBox").style.display="none"});
+ .finally(function(){clearInterval(tick);_searchPhase="";_liveStoryIdx=-1;sending=false;$("btnSend").disabled=false;$("loadingBox").style.display="none"});
 }
 $("btnSend").addEventListener("click",function(){var v=$("actionInput").value;$("actionInput").value="";sendAction(v)});
 $("btnCancelGen").addEventListener("click",function(){if(__curCancel)__curCancel()});
