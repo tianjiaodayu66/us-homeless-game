@@ -82,7 +82,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .itemicon{flex:0 0 auto;width:46px;height:46px;border-radius:8px;background:#22365a;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 .itemicon svg{width:26px;height:26px;stroke:var(--amber2);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-.switch input{width:23px;height:23px;accent-color:var(--amber)}
+.switch input{width:23px;height:23px;accent-color:#c1271b}
 .regexrow{display:flex;gap:8px;margin:8px 0}.regexrow input{flex:1;min-width:0}
 .slot{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:11px 13px;margin:8px 0;background:#14213a}
 .loading{text-align:center;color:var(--mut);padding:14px;font-size:13.5px}
@@ -180,10 +180,102 @@ body{background:radial-gradient(120% 60% at 50% -10%,#1d2f52 0,#0a1120 55%,#070b
 input[type=text],input[type=password],input[type=number],select,textarea{background:#0a1322;border-radius:12px;min-height:44px}
 .sheet{background:linear-gradient(180deg,#14233f,#0e1830)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ===== Style 4: Monochrome Editorial (mockups4) ===== */
+:root{--bg:#f4efe4;--card:#fffdf7;--card2:#fffdf7;--ink:#141310;--mut:#6f6a5e;--amber:#c1271b;--amber2:#c1271b;--rust:#c1271b;--line:#d8d0bf;--green:#3d6b35;--red:#c1271b;--r:10px}
+html{background:#f4efe4}
+body{background:#f4efe4;color:#141310;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.hero{background:#111110;color:#f7f2e7;border-bottom:4px solid #c1271b;padding:calc(18px + env(safe-area-inset-top)) 20px 24px}
+.hero:before{content:"";position:absolute;right:-10px;top:0;width:190px;height:150px;background-image:radial-gradient(#f7f2e7 2.2px,transparent 2.6px);background-size:17px 17px;opacity:.85}
+.hero .scene{opacity:1;height:150px}
+.hero .scene circle{fill:#c1271b;opacity:1}
+.hero .scene path{fill:#1c1c1a}
+.hero .scene path:last-child{fill:#c1271b}
+.hero .kicker{color:#e8e0cf;letter-spacing:2px}
+.hero .kicker:before{content:"— ";color:#c1271b}
+.hero h1{font-family:Georgia,"Songti SC","SimSun",serif;font-size:36px;letter-spacing:1px;text-shadow:none}
+.hero p{color:#d9d2c0;text-shadow:none}
+.hero .badge{background:transparent;border:1px solid #f7f2e7;color:#f7f2e7;border-radius:4px}
+.resbar{background:#fffdf7;border-bottom:1px solid #141310}
+.rescap{background:#fffdf7;border:none;border-right:1px solid var(--line);border-radius:0;color:#141310}
+.rescap svg{stroke:#c1271b}.rescap b{color:#141310}.rescap.warn b{color:#c1271b}
+.card{background:#fffdf7;border:1px solid #ddd5c3;border-radius:10px;box-shadow:none}
+.card h2{font-family:Georgia,"Songti SC","SimSun",serif;letter-spacing:0}
+.card h2:before{background:#c1271b;border-radius:0;width:5px}
+.card h3{color:#c1271b}
+label{color:#141310}
+input[type=text],input[type=password],input[type=number],select,textarea{background:#fff;border:1px solid #cfc7b2;border-radius:8px;color:#141310}
+input:focus,select:focus,textarea:focus{border-color:#c1271b}
+.btn{background:#fffdf7;border:1px solid #141310;border-radius:8px;color:#141310;min-height:44px}
+.btn.primary{background:#c1271b;color:#fff;border:1px solid #c1271b;box-shadow:none;font-weight:800}
+.btn.danger{color:#c1271b;border-color:#e3b3ae}
+.msg.err{background:#fbeae8;color:#8f1d14;border-color:#c1271b}
+.msg.ok{background:#edf3e9;color:#2f5529;border-color:#3d6b35}
+.msg.info{background:#f4efe4;color:#141310;border-color:#141310}
+.ring{background:#fffdf7;border:1px solid #ddd5c3;border-radius:8px}
+.ring .bgc{stroke:#e7dfcd}.ring .fgc{stroke:#c1271b}.ring .num{color:#141310}
+.chip{background:#fff;border:1px solid #141310;color:#141310;border-radius:4px}
+.story{font-family:Georgia,"Songti SC","SimSun",serif;color:#201d18}
+.turn{border-bottom:1px solid #e7dfcd}
+.turn .who{color:#c1271b}.turn.me{background:#f4efe4;border:1px solid #ddd5c3;border-left:4px solid #141310;border-radius:8px}
+.turn.me .who{color:#141310}
+.choice{background:#fffdf7;border:1px solid #d8d0bf;border-radius:8px;color:#141310;min-height:56px}
+.choice:active{border-color:#c1271b;background:#fdf3f2}
+.choice .no{background:transparent;color:#c1271b;font-family:Georgia,serif;font-size:17px}
+.cost{background:#fff;color:#6f6a5e;border:1px solid #d8d0bf;border-radius:4px}
+.cost.free{background:#fff;color:#3d6b35;border-color:#b9cdb2}
+.cost.risk{background:#fff;color:#c1271b;border-color:#e3b3ae}
+.divider{color:#c1271b}.divider:before,.divider:after{background:#141310;height:2px}
+.tabs{background:#fffdf7;border-top:1px solid #141310}
+.tab{color:#6f6a5e}.tab.on{color:#c1271b}.tab.on:before{background:#c1271b;height:3px}
+.mapbox{border:1px solid #141310;border-radius:8px;background:#efe9da}
+.st{fill:#e3dcc9;stroke:#141310;stroke-width:.7}
+.st.sel{fill:#c1271b}.st.cur{fill:#141310}
+.statelabel{fill:#141310}.citylabel{fill:#141310}
+.maptools button{background:#fffdf7;border:1px solid #141310;color:#141310;border-radius:8px}
+.maplabel{background:#111110;border-color:#111110;color:#f7f2e7;border-radius:4px}
+.maplegend span{background:#fffdf7;border:1px solid #141310;color:#141310;border-radius:4px}
+.item,.modelcard,.slot{background:#fffdf7;border:1px solid #ddd5c3;border-radius:8px}
+.cityitem:active{background:#f4efe4}
+.avatar{filter:grayscale(1);border-radius:8px}
+.itemicon{background:#f4efe4;border:1px solid #ddd5c3;border-radius:8px}
+.itemicon svg{stroke:#141310}
+.switch input{accent-color:#c1271b}
+.pill{background:#fff;border:1px solid #141310;color:#141310;border-radius:4px}
+.modal{background:rgba(17,17,16,.72)}
+.sheet{background:#fffdf7;border:1px solid #141310;border-radius:14px 14px 0 0}
+.sheet:before{background:#c1271b}
+.mode{background:#fff;border:1px solid #d8d0bf;border-radius:8px;color:#141310}
+.mode.sel{border:2px solid #c1271b;background:#fdf3f2}
+.mode .ic{background:#f4efe4;border:1px solid #ddd5c3;border-radius:8px}
+.mode .ic svg{stroke:#141310}.mode.sel .ic{background:#c1271b}.mode.sel .ic svg{stroke:#fff}
+.mode .metrics span{background:#f4efe4;color:#141310;border:1px solid #d8d0bf;border-radius:4px}
+.mode.sel .metrics span{background:#fff}
+.mode .check{border-color:#141310;color:#fff}.mode.sel .check{background:#c1271b;border-color:#c1271b}
+.route{background:#111110;border-color:#111110;color:#f7f2e7;border-radius:8px}
+.route .arr{color:#c1271b}
+.tag{background:#fff;border:1px solid #c1271b;color:#c1271b;border-radius:3px}
+.distbadge{background:#f4efe4;border:1px solid #141310;border-radius:8px}
+.distbadge b{color:#c1271b}
+.travelhero{background:#111110;border:1px solid #111110;border-radius:8px;color:#f7f2e7}
+.travelhero .big{color:#fff;font-family:Georgia,serif}
+.travelhero .cap{color:#e8e0cf}.travelhero .sub{color:#d9d2c0}
+.routeline .arr{color:#c1271b}
+.confirmbox{background:#f4efe4;border:1px solid #141310;border-radius:8px}
+.confirmbox h3{color:#c1271b}.confirmgrid div{background:#fffdf7;border-radius:6px}.confirmgrid b{color:#141310}
+.toast{background:#111110;border:1px solid #111110;border-left:4px solid #c1271b;color:#f7f2e7;border-radius:6px}
+.toast b{color:#fff}
+.genbar{background:#f4efe4;border:1px solid #141310;color:#141310;border-radius:8px}
+.spin{border-color:#d8d0bf;border-top-color:#c1271b}
+.modelcard.sel{border:2px solid #c1271b;background:#fdf3f2}
+.modelcard .ck{border-color:#141310;color:#fff}.modelcard.sel .ck{background:#c1271b}
+.curmodel{background:#fff;border:1px solid #d8d0bf;border-radius:8px}
+.regenbtn{color:#c1271b}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
 <div class="hero"><svg class="scene" viewBox="0 0 400 118" preserveAspectRatio="none" aria-hidden="true"><circle cx="318" cy="34" r="26" fill="#ffd27a" opacity=".9"/><path d="M0 118V78h28V58h18v20h24V44h20v34h26V64h18v14h30V38h22v40h24V56h20v22h28V48h20v30h26V66h18v12h30V52h22v26h24v40z" fill="#0a1120"/><path d="M0 118 150 92h100l150 26z" fill="#070b14"/><path d="M196 118l4-22h3l4 22z" fill="#f2a93b" opacity=".8"/></svg>
-<div class="kicker">AMERICAN DRIFTER · 公路求生</div>
+<div class="kicker">生存特刊 · HEADLINE 头条</div>
 <h1>美国流浪汉模拟</h1>
 <p>帐篷、街角、救济站与漫长的公路——50 个州、3143 个县，用你自己的 API，活出这一生。</p>
 <span class="badge" id="heroBadge">先配置 API，再进入游戏</span>
@@ -271,7 +363,7 @@ input[type=text],input[type=password],input[type=number],select,textarea{backgro
 <div class="card"><h2>全美地图</h2><div class="sub">真实州界（50 州 + 华盛顿特区，含阿拉斯加、夏威夷、波多黎各插图）。点任意州看详情，可双指缩放、拖动。旅行按真实距离算时间与花费，不能瞬移。</div>
 <div class="mapbox" id="mapBox" style="margin-top:13px">
 <div class="maplabel" id="mapLabel">点一个州</div>
-<div class="maplegend"><span><i style="background:#e06a3b"></i>所在州</span><span><i style="background:#f0a832"></i>选中州</span><span><i style="background:#c8502e"></i>城市</span></div><div class="maptools"><button id="mapZoomIn">＋</button><button id="mapZoomOut">－</button><button id="mapReset">⌂</button></div>
+<div class="maplegend"><span><i style="background:#141310"></i>所在州</span><span><i style="background:#c1271b"></i>选中州</span><span><i style="background:#fff;border:1px solid #141310"></i>城市</span></div><div class="maptools"><button id="mapZoomIn">＋</button><button id="mapZoomOut">－</button><button id="mapReset">⌂</button></div>
 <svg class="us" id="usSvg" viewBox="0 0 960 600" aria-label="美国真实地图">
 
 <g id="mapG"></g><g id="cityG"></g>
@@ -326,7 +418,7 @@ input[type=text],input[type=password],input[type=number],select,textarea{backgro
 <div class="card"><h2>音效</h2>
 <div class="switch"><div><b>音效</b><div class="sub">点击、选项、剧情完成、金钱、旅行等合成音效，无需下载。</div></div><input type="checkbox" id="sfxOn"></div>
 <div class="switch"><div><b>环境声</b><div class="sub">低音量风声与城市底噪，关掉更省电。</div></div><input type="checkbox" id="ambientOn"></div>
-<label>音量 <span id="sfxVolLabel"></span></label><input type="range" id="sfxVol" min="0" max="100" step="5" style="width:100%;accent-color:var(--amber)">
+<label>音量 <span id="sfxVolLabel"></span></label><input type="range" id="sfxVol" min="0" max="100" step="5" style="width:100%;accent-color:#c1271b">
 <button class="btn block" id="btnSfxTest" style="margin-top:10px">试听音效</button></div>
 
 <div class="card"><h2>存档与记忆</h2>
