@@ -6,7 +6,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--bg:#0c1322;--card:#16233c;--card2:#1d2c49;--ink:#f3ead8;--mut:#a9b2c6;--amber:#f0a832;--amber2:#ffc95e;--rust:#c8502e;--line:#2c3d5f;--green:#7fb069;--red:#e06a5a}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;overscroll-behavior-y:none}
-body{padding-bottom:calc(84px + env(safe-area-inset-bottom));min-height:100dvh;-webkit-overflow-scrolling:touch}
+body{padding-bottom:72px;min-height:100dvh;-webkit-overflow-scrolling:touch}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .hero{background:#16264a;color:#fff;padding:calc(16px + env(safe-area-inset-top)) 20px 18px}
 .hero .kicker{font-size:11px;letter-spacing:3px;color:var(--amber2);font-weight:700}
@@ -55,7 +55,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .divider{display:flex;align-items:center;gap:10px;color:var(--amber);font-size:12.5px;margin:16px 0 4px;font-weight:800;letter-spacing:2px}
 .divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
 .actiondock textarea{min-height:56px}.actiondock .btn.primary{padding:15px;font-size:16px}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:#0a101d;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:70}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:#0a101d;border-top:1px solid var(--line);display:flex;padding-bottom:0;z-index:70}
 .tab{flex:1;background:none;border:none;padding:8px 0;font-size:11.5px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tab.on{color:var(--amber2);font-weight:800}
@@ -809,14 +809,18 @@ function parseSSEChunk(state,chunk,onDelta,onThink){
   var j;try{j=JSON.parse(line)}catch(e){return}
   var ch=j.choices&&j.choices[0];if(!ch)return;
   var d=ch.delta||ch.message||{};
-  if(d.reasoning_content&&onThink)onThink(String(d.reasoning_content));
-  var c=d.content||ch.text||"";
+  var rc=d.reasoning_content||d.reasoning||d.thinking||"";
+  if(rc){state.reasoning=(state.reasoning||"")+String(rc);if(onThink)onThink(String(rc))}
+  var c=d.content||ch.text||d.text||"";
+  if(Array.isArray(c))c=c.map(function(x){return typeof x==="string"?x:(x.text||x.content||"")}).join("");
   if(c){state.text+=c;if(onDelta)onDelta(state.text)}
  });
 }
+function stripThink(t){return String(t||"").replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<thinking>[\s\S]*?<\/thinking>/gi,"").trim()}
+function extractContent(j){try{var ch=j.choices&&j.choices[0];if(!ch)return"";var m=ch.message||ch.delta||{};var c=m.content||ch.text||m.text||"";if(Array.isArray(c))c=c.map(function(x){return typeof x==="string"?x:(x.text||x.content||"")}).join("");if(!c)c=m.reasoning_content||m.reasoning||"";return stripThink(c)}catch(e){return""}}
 function callChatOnce(messages,onDelta,onThink,stream){
  return new Promise(function(resolve,reject){
-  var body={model:config.model,messages:messages,temperature:(config.temperature==null?0.9:config.temperature),max_tokens:(config.maxTokens||1200),stream:!!stream};
+  var body={model:config.model,messages:messages,temperature:(config.temperature==null?0.9:config.temperature),max_tokens:(Math.max(config.maxTokens||0,3000)),stream:!!stream};
   var url=normBase(config.base)+chatPath();
   var done=false,timer=null;
   function finish(fn,v){if(done)return;done=true;clearTimeout(timer);__curCancel=null;fn(v)}
@@ -829,13 +833,13 @@ function callChatOnce(messages,onDelta,onThink,stream){
     var j;try{j=r.json()}catch(e){throw new Error("接口返回的不是 JSON："+String(r.text||"").slice(0,200))}
     var m=j.choices&&j.choices[0]&&(j.choices[0].message||{});
     if(m.reasoning_content&&onThink)onThink(String(m.reasoning_content));
-    var c=m.content||(j.choices&&j.choices[0]&&j.choices[0].text);
+    var c=extractContent(j);
     if(!c)throw new Error("接口没返回内容（可能模型只输出了思考），换个模型试试。");
     if(onDelta)onDelta(c);finish(resolve,c);
    }).catch(function(e){finish(reject,e)});
    return;
   }
-  var st={buf:"",text:""};
+  var st={buf:"",text:"",reasoning:""};
   if(window.AndroidHttp&&AndroidHttp.requestStream){
    var id="st"+(++__cbSeq);
    __streamCbs[id]={chunk:function(t){parseSSEChunk(st,t,onDelta,onThink)}};
@@ -845,8 +849,9 @@ function callChatOnce(messages,onDelta,onThink,stream){
     if(status<200||status>=300){finish(reject,new Error("接口返回 HTTP "+status+"："+String(text||st.text||"").slice(0,300)));return}
     if(st.buf)parseSSEChunk(st,"\n",onDelta,onThink);
     if(!st.text&&text){ // 接口没走流式，直接给了完整JSON
-     try{var j=JSON.parse(text);var m=j.choices[0].message||{};st.text=m.content||"";if(st.text&&onDelta)onDelta(st.text)}catch(e){}
+     try{var j=JSON.parse(text);st.text=extractContent(j);if(st.text&&onDelta)onDelta(st.text)}catch(e){}
     }
+    if(!st.text&&st.reasoning)st.text=stripThink(st.reasoning);
     if(!st.text){finish(reject,new Error("接口没返回内容（可能模型只输出了思考），换个模型试试。"));return}
     finish(resolve,st.text);
    };
@@ -868,6 +873,7 @@ function callChatOnce(messages,onDelta,onThink,stream){
     })}
     return pump();
    }).then(function(t){
+    if(!t&&st.reasoning)t=stripThink(st.reasoning);
     if(!t)throw new Error("接口没返回内容（可能模型只输出了思考），换个模型试试。");
     finish(resolve,t);
    }).catch(function(e){finish(reject,e)});
