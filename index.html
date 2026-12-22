@@ -411,6 +411,15 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 <button class="btn primary block" id="btnSaveCfg2" style="margin-top:14px">保存 API 配置</button>
 <div class="msg" id="setMsg"></div></div>
 
+<div class="card"><h2>联网搜索（免费）</h2>
+<div class="sub">让 AI 在需要真实、最新信息时先上网查再写剧情。默认用 Keenable 免密钥接口，不用注册、不用填密钥；也可以换 Tavily / Exa（免费层，需自己填密钥）。搜索词会发给所选服务，别在行动里写隐私。</div>
+<div class="switch"><div><b>启用联网搜索</b><div class="sub">关掉后完全不联网。</div></div><input type="checkbox" id="searchOn"></div>
+<div class="switch"><div><b>自动搜索</b><div class="sub">行动里出现「搜索 / 查一下 / 最新 / 天气 / 新闻」等词时自动先查；模型觉得需要真实资料时也会自己请求搜索。关掉后只有以「搜索：」开头的行动才查。</div></div><input type="checkbox" id="searchAuto"></div>
+<label>搜索服务</label><select id="searchProvider"><option value="keenable">Keenable（免密钥，推荐）</option><option value="tavily">Tavily（免费层，需密钥）</option><option value="exa">Exa（免费层，需密钥）</option></select>
+<label>搜索 API 密钥（Keenable 可空；Tavily / Exa 填自己的）</label><input type="password" id="searchKey" placeholder="可留空" autocomplete="off">
+<button class="btn block" id="btnSearchTest" style="margin-top:12px">测试联网搜索</button>
+<div class="msg" id="searchMsg"></div></div>
+
 <div class="card"><h2>提示词设置</h2>
 <label>系统提示词（System Prompt）</label><textarea id="promptSystem" style="min-height:170px"></textarea>
 <label>消息模板（用 {{action}} 代表你的行动，{{state}} 代表面板，{{memory}} 代表记忆摘要）</label>
@@ -463,7 +472,7 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 <script>
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var LS={cfg:"ushg_config",slots:"ushg_slots",cur:"ushg_current_slot",prompts:"ushg_prompts",sfx:"ushg_sfx"};
+var LS={cfg:"ushg_config",slots:"ushg_slots",cur:"ushg_current_slot",prompts:"ushg_prompts",sfx:"ushg_sfx",search:"ushg_search"};
 var _fileCache={};
 function _mergeSaved(a,b){ /* file + localStorage: prefer non-empty fields, so an empty copy never wipes API config */
  if(a&&b&&typeof a==="object"&&typeof b==="object"&&!Array.isArray(a)&&!Array.isArray(b)){
@@ -658,7 +667,7 @@ function renderActive(){
  else if(currentView==="chars"){renderStats();renderChars()}
  else if(currentView==="world"){renderStats();if(typeof mapDirty==="undefined"||mapDirty){renderMap();mapDirty=false}}
  else if(currentView==="bag"){renderStats();renderBag()}
- else if(currentView==="settings"){renderStats();sfxSyncUI();renderSlots();renderModelLists();if(document.activeElement!==$("memoryText"))$("memoryText").value=state.memory||""}
+ else if(currentView==="settings"){renderStats();sfxSyncUI();if(typeof searchSyncUI==="function")searchSyncUI();renderSlots();renderModelLists();if(document.activeElement!==$("memoryText"))$("memoryText").value=state.memory||""}
  else if(currentView==="setup"){renderModelLists()}
 }
 function showView(name){
@@ -1068,6 +1077,139 @@ function apiFetch(url,method,bodyObj){
   }
  });
 }
+
+/* ---------- 联网搜索（免费）：Keenable 免密钥 / Tavily / Exa ---------- */
+var searchCfg=load(LS.search,null)||{on:true,auto:true,provider:"keenable",key:""};
+if(searchCfg.on==null)searchCfg.on=true;
+if(searchCfg.auto==null)searchCfg.auto=true;
+if(!searchCfg.provider)searchCfg.provider="keenable";
+var _searchPhase="",_searchCache={};
+function searchSave(){save(LS.search,searchCfg)}
+function searchSyncUI(){var a=$("searchOn"),b=$("searchAuto"),pr=$("searchProvider"),k=$("searchKey");if(!a)return;
+ a.checked=!!searchCfg.on;b.checked=!!searchCfg.auto;pr.value=searchCfg.provider||"keenable";k.value=searchCfg.key||""}
+function httpPostJson(url,headers,bodyObj,timeoutMs){
+ return new Promise(function(resolve,reject){
+  var done=false,timer=setTimeout(function(){if(!done){done=true;reject(new Error("联网搜索超时"))}},timeoutMs||15000);
+  function ok(v){if(!done){done=true;clearTimeout(timer);resolve(v)}}
+  function bad(e){if(!done){done=true;clearTimeout(timer);reject(e)}}
+  if(window.AndroidHttp&&AndroidHttp.request){
+   var id="cb"+(++__cbSeq);
+   __cbs[id]=function(status,text){if(status===0){bad(new Error(text||"网络请求失败"));return}
+    ok({status:status,text:text,json:function(){return JSON.parse(text)}})};
+   try{AndroidHttp.request(id,"POST",url,JSON.stringify(headers),JSON.stringify(bodyObj))}
+   catch(e){delete __cbs[id];bad(e)}
+  }else{
+   fetch(url,{method:"POST",headers:headers,body:JSON.stringify(bodyObj)})
+   .then(function(r){return r.text().then(function(t){ok({status:r.status,text:t,json:function(){return JSON.parse(t)}})})})
+   .catch(bad);
+  }
+ });
+}
+function _searchResultsText(list){
+ return list.slice(0,5).map(function(r,i){
+  var sn=String(r.snippet||r.content||r.text||r.description||"").replace(/\s+/g," ").trim().slice(0,420);
+  return (i+1)+". "+String(r.title||"无标题").slice(0,120)+(sn?" — "+sn:"")+(r.url?"（"+r.url+"）":"");
+ }).join("\n").slice(0,2600);
+}
+function _doSearch(provider,query){
+ var key=String(searchCfg.key||"").trim();
+ if(provider==="tavily"){
+  var th={"Content-Type":"application/json"};
+  var tb={query:query,search_depth:"basic",max_results:5,include_answer:false};
+  if(key){th["Authorization"]="Bearer "+key;tb.api_key=key}else th["X-Tavily-Access-Mode"]="keyless";
+  return httpPostJson("https://api.tavily.com/search",th,tb).then(function(r){
+   if(r.status<200||r.status>=300)throw new Error("Tavily 返回 HTTP "+r.status);
+   var j=r.json();return _searchResultsText(j.results||[])});
+ }
+ if(provider==="exa"){
+  if(!key)return Promise.reject(new Error("Exa 需要填密钥"));
+  return httpPostJson("https://api.exa.ai/search",{"Content-Type":"application/json","x-api-key":key},
+   {query:query,numResults:5,contents:{text:{maxCharacters:600}}}).then(function(r){
+   if(r.status<200||r.status>=300)throw new Error("Exa 返回 HTTP "+r.status);
+   var j=r.json();return _searchResultsText(j.results||[])});
+ }
+ /* Keenable：有密钥走 /v1/search，无密钥走免密钥 /v1/search/public */
+ var kh={"Content-Type":"application/json"};
+ var kurl="https://api.keenable.ai/v1/search/public";
+ if(key){kurl="https://api.keenable.ai/v1/search";kh["X-API-Key"]=key}
+ else kh["X-Keenable-Title"]="American Drifter";
+ return httpPostJson(kurl,kh,{query:query,max_results:5,snippet_max_length:600,mode:"realtime"}).then(function(r){
+  if(r.status<200||r.status>=300)throw new Error("Keenable 返回 HTTP "+r.status);
+  var j=r.json();return _searchResultsText(j.results||[])});
+}
+function webSearch(query){
+ query=String(query||"").trim().slice(0,200);if(!query)return Promise.resolve("");
+ var ck=searchCfg.provider+"|"+query,hit=_searchCache[ck];
+ if(hit&&Date.now()-hit.t<600000)return Promise.resolve(hit.v);
+ return _doSearch(searchCfg.provider,query).catch(function(e){
+  if(searchCfg.provider!=="keenable")return _doSearch("keenable",query); /* 选的服务失败时自动退回免密钥 Keenable */
+  throw e;
+ }).then(function(v){if(v)_searchCache[ck]={t:Date.now(),v:v};return v});
+}
+function searchInjectText(query,results){
+ return "【联网搜索结果（真实资料，仅供你参考：把有用信息自然化进剧情，地名人名机构名译成中文，不要提「搜索」「网址」「资料显示」，不要照抄英文，不要把链接写进正文）】\n搜索词："+query+"\n"+results;
+}
+function preSearch(action,opts){
+ if(!searchCfg.on||(opts&&opts.hidden))return Promise.resolve("");
+ var a=String(action||"").trim();
+ var explicit=a.match(/^\s*(?:联网搜索|搜索|\/search)\s*[:：]?\s*(.+)$/i);
+ var autoHit=/联网|上网查|搜索|搜一下|查一下|查查|最新|新闻|天气|预报|真实|现实中|search|look\s*up/i.test(a);
+ if(!explicit&&!(searchCfg.auto&&autoHit))return Promise.resolve("");
+ var q=explicit?explicit[1]:a.replace(/帮我|请|联网|上网查|搜索一下|搜索|搜一下|查一下|查查/g,"").trim();
+ if(q.length<2)q=a;
+ if(/天气|附近|当地|这里|救济站|庇护所|食物银行/.test(q)&&state.city&&q.indexOf(state.city)<0)q=q+" "+state.city;
+ _searchPhase="正在联网搜索…";
+ return webSearch(q).then(function(res){
+  _searchPhase="";
+  if(!res)return "";
+  toast("已联网搜索，AI 带着真实资料推演","up");
+  return searchInjectText(q,res);
+ }).catch(function(e){
+  _searchPhase="";
+  toast("联网搜索失败，已按原剧情继续","down");
+  return "";
+ });
+}
+function extractSearchRequest(raw){
+ var m=String(raw||"").match(/【\s*需要联网搜索\s*[:：]\s*([^】]{2,120})】/);
+ if(!m)return "";
+ var rest=String(raw).replace(m[0],"").replace(/```[\s\S]*?```/g,"").trim();
+ if(rest.length>400)return ""; /* 已有完整剧情时不算请求，避免多花一次调用 */
+ return m[1].trim();
+}
+function callChatWithSearch(msgs,onDelta,onThink){
+ return callChat(msgs,onDelta,onThink).then(function(raw){
+  var q=searchCfg.on?extractSearchRequest(raw):"";
+  if(!q)return String(raw||"").replace(/【\s*需要联网搜索\s*[:：][^】]*】/g,"");
+  _searchPhase="模型请求联网搜索，正在查…";
+  return webSearch(q).then(function(res){
+   _searchPhase="";
+   var tail=res?searchInjectText(q,res):"联网搜索没有查到结果。";
+   return callChat(msgs.concat([{role:"user",content:tail+"\n请基于以上信息直接输出本回合中文剧情正文、选项和末尾JSON，不要再请求联网搜索，不要提搜索过程。"}]),onDelta,onThink);
+  }).catch(function(){
+   _searchPhase="";
+   return callChat(msgs.concat([{role:"user",content:"联网搜索失败，请直接按剧情继续输出本回合中文剧情、选项和末尾JSON，不要再请求联网搜索。"}]),onDelta,onThink);
+  });
+ });
+}
+(function(){
+ var a=$("searchOn"),b=$("searchAuto"),pr=$("searchProvider"),k=$("searchKey");if(!a)return;
+ searchSyncUI();
+ var _t=null;function upd(){clearTimeout(_t);_t=setTimeout(function(){
+  searchCfg.on=a.checked;searchCfg.auto=b.checked;searchCfg.provider=pr.value;searchCfg.key=k.value.trim();searchSave()},250)}
+ [a,b,pr].forEach(function(el){el.addEventListener("change",upd)});
+ k.addEventListener("input",upd);
+ $("btnSearchTest").addEventListener("click",function(){
+  searchCfg.on=a.checked;searchCfg.auto=b.checked;searchCfg.provider=pr.value;searchCfg.key=k.value.trim();searchSave();
+  var btn=this;btn.disabled=true;btn.textContent="搜索中…";
+  showMsg($("searchMsg"),"正在测试联网搜索…","info");
+  webSearch("洛杉矶今天天气").then(function(res){
+   showMsg($("searchMsg"),res?("搜索成功，查到："+res.split("\n")[0].slice(0,140)):"接口通了，但没查到结果，换个服务试试。",res?"ok":"err");
+  }).catch(function(e){showMsg($("searchMsg"),"搜索失败："+friendlyErr(e)+"。Keenable 免密钥一般不用填任何东西。","err")})
+  .finally(function(){btn.disabled=false;btn.textContent="测试联网搜索"});
+ });
+})();
+
 function chatPath(){var p=String(config.path||"/chat/completions").trim();if(p.charAt(0)!=="/")p="/"+p;return p}
 function friendlyErr(e){
  var m=String(e&&e.message||e);
@@ -1560,12 +1702,12 @@ function sendAction(action,isRetry,opts){
  hideMsg($("gameMsg"));$("btnRetry").style.display="none";sending=true;
  $("btnSend").disabled=true;$("loadingBox").style.display="flex";
  var t0=Date.now(),chars=0,thinking=false;
- var tick=setInterval(function(){$("loadInfo").textContent="AI 正在推演… "+Math.round((Date.now()-t0)/1000)+"秒 · 已收到 "+chars+" 字"},500);
+ var tick=setInterval(function(){$("loadInfo").textContent=(_searchPhase?_searchPhase+" ":"AI 正在推演… ")+Math.round((Date.now()-t0)/1000)+"秒 · 已收到 "+chars+" 字"},500);
  $("loadInfo").textContent="AI 正在推演… 0秒 · 已收到 0 字";
  var lastH=state.history[state.history.length-1];
  if(!opts.hidden&&!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
- var sys=prompts.system+"\n人物属性面板数值每回合必须在末尾JSON的stats里完整给出当前绝对值：cash现金（美元）、hunger饥饿、thirst口渴、fatigue疲惫、health健康、spirit精神、warmth保暖度、dirtiness污秽度、legalRisk法律风险、charm魅力；除cash外均为0到100。饥饿、口渴、疲惫、污秽度、法律风险越高越糟，健康、精神、保暖度、魅力越高越好。按剧情合理增减：没吃饭喝水、熬夜赶路、受冻、久不洗澡、违法被盯上时对应数值变糟；吃饭、喝水、休息、洗澡、取暖、收拾干净时相应改善。不要再用旧字段money、mind，也不要把hunger当饱腹。\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、race、skinTone、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
+ var sys=prompts.system+"\n人物属性面板数值每回合必须在末尾JSON的stats里完整给出当前绝对值：cash现金（美元）、hunger饥饿、thirst口渴、fatigue疲惫、health健康、spirit精神、warmth保暖度、dirtiness污秽度、legalRisk法律风险、charm魅力；除cash外均为0到100。饥饿、口渴、疲惫、污秽度、法律风险越高越糟，健康、精神、保暖度、魅力越高越好。按剧情合理增减：没吃饭喝水、熬夜赶路、受冻、久不洗澡、违法被盯上时对应数值变糟；吃饭、喝水、休息、洗澡、取暖、收拾干净时相应改善。不要再用旧字段money、mind，也不要把hunger当饱腹。\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、race、skinTone、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(searchCfg.on?"\n联网搜索：你有一项联网搜索能力，但不能直接调用。只有当本回合确实需要真实、最新的外部信息（例如真实天气、新闻、物价、真实地点或机构的最新情况、政策变化）且凭已有知识答不准时，才只输出一行【需要联网搜索：简短搜索词】，不要输出任何其他文字，系统会查完把结果给你，你再写剧情。普通剧情、人物互动、虚构情节不要请求搜索，不要每回合都请求。":"")+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
   .replace(/\{\{action\}\}/g,action)
   .replace(/\{\{state\}\}/g,stateText())
@@ -1579,14 +1721,14 @@ function sendAction(action,isRetry,opts){
  var liveIdx=state.history.length;
  pushTurn("ai","…");if(state.history[liveIdx]){state.history[liveIdx].snap=snapshotState();state.history[liveIdx].regenAction=action;state.history[liveIdx].regenHidden=!!opts.hidden}renderStory();
  var lastPaint=0;
- callChat(msgs,function(partial){
+ preSearch(action,opts).then(function(inject){if(inject)msgs[msgs.length-1].content+="\n\n"+inject;return callChatWithSearch(msgs,function(partial){
   thinking=false;chars=partial.length;
-  var txt=cleanStory(partial)||"…";
+  var txt=/需要联网搜索/.test(partial)?"正在联网搜索…":(cleanStory(partial)||"…");
   state.history[liveIdx].content=txt;
   var now=Date.now();if(now-lastPaint<90)return;lastPaint=now;
   var node=document.querySelector('.turn[data-idx="'+liveIdx+'"] .story');
   if(node)node.textContent=txt;else renderStory();
- },function(){thinking=true})
+ },function(){thinking=true})})
  .then(function(raw){
   var __before=statSnapshot();
   var text=parseReply(applyRegex(raw));
