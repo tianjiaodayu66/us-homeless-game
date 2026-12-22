@@ -152,9 +152,37 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .confirmgrid span{display:block;font-size:11px;color:var(--mut)}.confirmgrid b{color:#fff}
 .sheet{border-radius:18px 18px 0 0}.tabs{border-top:1px solid var(--line)}
 .choice{border:1px solid #22365a;border-radius:12px}
+
+/* ===== AAA cinematic redesign (aesthetic_stack) ===== */
+:root{--bg:#070b14;--card:#101a2e;--card2:#16233c;--ink:#f5edd9;--mut:#9fb0c9;--amber:#f2a93b;--amber2:#ffd27a;--rust:#d9552c;--line:#26385c;--green:#8fbf6f;--red:#e06a5a;--r:16px}
+body{background:radial-gradient(120% 60% at 50% -10%,#1d2f52 0,#0a1120 55%,#070b14 100%)}
+.hero{position:relative;overflow:hidden;border-bottom:none;padding:calc(22px + env(safe-area-inset-top)) 20px 26px;background:linear-gradient(180deg,#2b1d3d 0%,#7a2f2b 42%,#c65a2e 62%,#101a2e 100%)}
+.hero .scene{position:absolute;inset:auto 0 0 0;height:118px;pointer-events:none;opacity:.95}
+.hero .kicker,.hero h1,.hero p,.hero .badge{position:relative;z-index:2}
+.hero h1{font-size:34px;font-weight:900;letter-spacing:3px;text-shadow:0 3px 18px rgba(0,0,0,.55)}
+.hero p{max-width:92%;color:#ffe9c9;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.hero .badge{background:rgba(7,11,20,.72);border-color:rgba(255,210,122,.45);backdrop-filter:none}
+.resbar{background:rgba(7,11,20,.92);border-bottom:1px solid var(--line)}
+.rescap{background:#121f38}
+.card{background:linear-gradient(180deg,#121f38,#0e1830);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.card h2{letter-spacing:1px}
+.card h2:before{content:"";display:inline-block;width:4px;height:16px;background:var(--amber);border-radius:2px;margin-right:9px;vertical-align:-2px}
+.btn{border-radius:12px;min-height:44px}
+.btn.primary{background:linear-gradient(180deg,var(--amber2),var(--amber));box-shadow:0 6px 18px rgba(242,169,59,.28)}
+.choice{background:linear-gradient(180deg,#182842,#121f38);border:1px solid var(--line);border-radius:14px}
+.choice:active{border-color:var(--amber)}
+.story{font-family:Georgia,"Songti SC","SimSun",serif;font-size:16.5px}
+.turn.me{background:#13251b;border:1px solid #23402e}
+.ring{background:#0e1830;border-radius:14px}
+.tabs{background:rgba(9,14,26,.97);border-top:1px solid var(--line)}
+.tab.on{color:var(--amber2)}
+.item,.modelcard,.slot{background:#121f38;border:1px solid var(--line);border-radius:14px}
+input[type=text],input[type=password],input[type=number],select,textarea{background:#0a1322;border-radius:12px;min-height:44px}
+.sheet{background:linear-gradient(180deg,#14233f,#0e1830)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
-<div class="hero">
+<div class="hero"><svg class="scene" viewBox="0 0 400 118" preserveAspectRatio="none" aria-hidden="true"><circle cx="318" cy="34" r="26" fill="#ffd27a" opacity=".9"/><path d="M0 118V78h28V58h18v20h24V44h20v34h26V64h18v14h30V38h22v40h24V56h20v22h28V48h20v30h26V66h18v12h30V52h22v26h24v40z" fill="#0a1120"/><path d="M0 118 150 92h100l150 26z" fill="#070b14"/><path d="M196 118l4-22h3l4 22z" fill="#f2a93b" opacity=".8"/></svg>
 <div class="kicker">AMERICAN DRIFTER · 公路求生</div>
 <h1>美国流浪汉模拟</h1>
 <p>帐篷、街角、救济站与漫长的公路——50 个州、3143 个县，用你自己的 API，活出这一生。</p>
