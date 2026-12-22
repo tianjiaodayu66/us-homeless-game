@@ -282,6 +282,22 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 .modelcard .ck{border-color:#141310;color:#fff}.modelcard.sel .ck{background:#c1271b}
 .curmodel{background:#fff;border:1px solid #d8d0bf;border-radius:8px}
 .regenbtn{color:#c1271b}
+
+/* 快捷跳转浮钮（仅剧情页） */
+.quickjump{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:65;display:none;flex-direction:column;align-items:flex-end;gap:10px}
+.qj-menu{display:flex;flex-direction:column;align-items:flex-end;gap:9px;opacity:0;transform:translateY(10px) scale(.96);transform-origin:bottom right;pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.quickjump.open .qj-menu{opacity:1;transform:none;pointer-events:auto}
+.qj-item{display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 15px 9px 12px;background:#fffdf7;color:#141310;border:1.5px solid #141310;border-radius:999px;font-size:14.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 0 rgba(20,19,16,.22);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qj-item:active{background:#f4efe4;transform:translateY(1px);box-shadow:0 2px 0 rgba(20,19,16,.22)}
+.qj-item .qj-ic{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#c1271b;flex:none}
+.qj-item svg{width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.qj-main{width:54px;height:54px;border-radius:50%;background:#141310;color:#f7f2e7;border:2px solid #141310;box-shadow:0 5px 0 rgba(20,19,16,.28),0 10px 22px rgba(20,19,16,.25);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+.qj-main:before{content:"";position:absolute;inset:4px;border:1px solid rgba(247,242,231,.45);border-radius:50%}
+.qj-main svg{width:24px;height:24px;stroke:#f7f2e7;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}
+.quickjump.open .qj-main{background:#c1271b;border-color:#c1271b}
+.quickjump.open .qj-main svg{transform:rotate(45deg)}
+.qj-main:active{transform:translateY(1px)}
+.turn.qj-flash{outline:2px solid #c1271b;outline-offset:3px;border-radius:6px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
@@ -347,7 +363,7 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 <!-- ===== 角色 ===== -->
 <section class="view" id="view-chars">
 
-<div class="card"><h2>我的个人面板</h2><div class="sub">这是你扮演的主角身份。改完点保存，之后每回合都会发给 AI，剧情会按这个身份写；AI 也能在剧情里更新这些信息。</div><div class="pfsummary" id="profileSummary"></div><div class="pfgrid">
+<div class="card" id="profileCard"><h2>我的个人面板</h2><div class="sub">这是你扮演的主角身份。改完点保存，之后每回合都会发给 AI，剧情会按这个身份写；AI 也能在剧情里更新这些信息。</div><div class="pfsummary" id="profileSummary"></div><div class="pfgrid">
 <div><label>名字</label><input type="text" id="pf_name" placeholder="例如：老杰克"></div>
 <div><label>年龄</label><input type="text" id="pf_age" placeholder="例如：52岁"></div>
 <div><label>性别</label><input type="text" id="pf_gender" placeholder="男 / 女"></div>
@@ -466,6 +482,13 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 <button class="btn primary block" id="tvGo" style="margin-top:14px">确认出发</button>
 <button class="btn block" id="tvCancel" style="margin-top:10px">取消</button>
 </div></div>
+<div class="quickjump" id="quickJump">
+<div class="qj-menu" id="quickJumpMenu" aria-hidden="true">
+<button class="qj-item" id="qjProfile" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg></span>个人面板</button>
+<button class="qj-item" id="qjLatest" type="button"><span class="qj-ic"><svg viewBox="0 0 24 24"><path d="M12 4v13M6 12l6 6 6-6"/><path d="M5 21h14"/></svg></span>最新剧情</button>
+</div>
+<button class="qj-main" id="quickJumpBtn" type="button" aria-label="快捷跳转" aria-expanded="false" aria-controls="quickJumpMenu" title="快捷跳转"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
 <nav class="tabs" id="tabBar" style="display:none">
 <button class="tab on" data-view="story"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg>剧情</button>
 <button class="tab" data-view="chars"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg>角色</button>
@@ -681,8 +704,31 @@ function showView(name){
  document.querySelectorAll(".tab").forEach(function(t){t.classList.toggle("on",t.dataset.view===name)});
  renderActive();
  window.scrollTo(0,0);
+ var qj=$("quickJump");if(qj){qj.style.display=(name==="story"&&inGame)?"flex":"none";if(name!=="story")setQuickJump(false)}
 }
 document.querySelectorAll(".tab").forEach(function(t){t.addEventListener("click",function(){sfx("tab");showView(t.dataset.view)})});
+/* 快捷跳转浮钮：展开/收起、跳个人面板、跳最新剧情 */
+function setQuickJump(open){
+ var qj=$("quickJump");if(!qj)return;
+ qj.classList.toggle("open",!!open);
+ $("quickJumpBtn").setAttribute("aria-expanded",open?"true":"false");
+ $("quickJumpMenu").setAttribute("aria-hidden",open?"false":"true");
+}
+$("quickJumpBtn").addEventListener("click",function(e){e.stopPropagation();setQuickJump(!$("quickJump").classList.contains("open"))});
+document.addEventListener("click",function(e){var qj=$("quickJump");if(qj&&qj.classList.contains("open")&&!qj.contains(e.target))setQuickJump(false)});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")setQuickJump(false)});
+$("qjProfile").addEventListener("click",function(){
+ setQuickJump(false);sfx("tab");showView("chars");
+ requestAnimationFrame(function(){var c=$("profileCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})});
+});
+$("qjLatest").addEventListener("click",function(){
+ setQuickJump(false);
+ var turns=document.querySelectorAll("#storyBox .turn[data-idx]");
+ var target=turns.length?turns[turns.length-1]:$("choiceBox");
+ if(target){target.scrollIntoView({behavior:"smooth",block:"start"});
+  if(target.classList.contains("turn")){target.classList.add("qj-flash");setTimeout(function(){target.classList.remove("qj-flash")},1400)}}
+ else window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});
+});
 function enterGame(){
  inGame=true;$("tabBar").style.display="flex";$("resBar").style.display="flex";
  updateModelBadge();
