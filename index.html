@@ -301,10 +301,25 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 var $=function(id){return document.getElementById(id)};
 var LS={cfg:"ushg_config",slots:"ushg_slots",cur:"ushg_current_slot",prompts:"ushg_prompts",sfx:"ushg_sfx"};
 var _fileCache={};
-function load(k,d){try{if(window.AndroidSave){if(!(k in _fileCache))_fileCache[k]=AndroidSave.load(k);var fv=_fileCache[k];if(fv)return JSON.parse(fv)}}catch(e){}
- try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-function save(k,v){var s=JSON.stringify(v);try{localStorage.setItem(k,s)}catch(e){}
- try{if(window.AndroidSave){_fileCache[k]=s;AndroidSave.save(k,s)}}catch(e){}}
+function _mergeSaved(a,b){ /* file + localStorage: prefer non-empty fields, so an empty copy never wipes API config */
+ if(a&&b&&typeof a==="object"&&typeof b==="object"&&!Array.isArray(a)&&!Array.isArray(b)){
+  var o={},keys={};Object.keys(a).concat(Object.keys(b)).forEach(function(x){keys[x]=1});
+  Object.keys(keys).forEach(function(x){var va=a[x],vb=b[x];
+   o[x]=(va===""||va==null)?vb:va; if(o[x]===""||o[x]==null)o[x]=va;});
+  return o;}
+ return (a===""||a==null||(Array.isArray(a)&&!a.length))?b:a}
+function load(k,d){var fv=null,lv=null;
+ try{if(window.AndroidSave){if(!(k in _fileCache))_fileCache[k]=AndroidSave.load(k);if(_fileCache[k])fv=JSON.parse(_fileCache[k])}}catch(e){}
+ try{var v=localStorage.getItem(k);if(v)lv=JSON.parse(v)}catch(e){}
+ var m=_mergeSaved(fv,lv);return (m==null?d:m)}
+function save(k,v){
+ /* Guard: never overwrite a saved API config with an all-empty one (bad startup read) */
+ if(k===LS.cfg&&v&&!v.base&&!v.key&&!v.model){
+  var old=load(k,null);if(old&&(old.base||old.key||old.model))return;}
+ var s=JSON.stringify(v);try{localStorage.setItem(k,s)}catch(e){}
+ try{if(window.AndroidSave){_fileCache[k]=s;
+  if(AndroidSave.save(k,s)===false)setTimeout(function(){try{AndroidSave.save(k,s)}catch(e){}},400);
+ }}catch(e){}}
 function removeSave(k){try{localStorage.removeItem(k)}catch(e){}delete _fileCache[k];
  try{if(window.AndroidSave)AndroidSave.remove(k)}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -860,6 +875,25 @@ function syncCfgInputs(){
  $("cfgModelManual").value=config.model||"";
  $("setBase").value=config.base||"";$("setKey").value=config.key||"";$("setModel").value=config.model||"";$("cfgPath").value=config.path||"/chat/completions";$("setPath").value=config.path||"/chat/completions";$("setTemp").value=(config.temperature==null?0.9:config.temperature);$("setMaxTok").value=(config.maxTokens||1200);renderModelLists();
 }
+/* 输入即自动保存到 接口配置.json / 提示词设置.json，不用点保存、关掉不丢 */
+var _autoT=null;
+function autoSaveCfg(fromSetup){clearTimeout(_autoT);_autoT=setTimeout(function(){
+ if(fromSetup){config.base=normBase($("cfgBase").value);config.key=$("cfgKey").value.trim();
+  if($("cfgModelManual").value.trim())config.model=$("cfgModelManual").value.trim();
+  config.path=$("cfgPath").value.trim()||"/chat/completions";}
+ else{config.base=normBase($("setBase").value);config.key=$("setKey").value.trim();
+  if($("setModel").value.trim())config.model=$("setModel").value.trim();
+  config.path=$("setPath").value.trim()||"/chat/completions";
+  config.temperature=Math.min(2,Math.max(0,parseFloat($("setTemp").value)||0.9));
+  config.maxTokens=Math.min(8000,Math.max(200,parseInt($("setMaxTok").value)||1200));}
+ save(LS.cfg,config);updateModelBadge();},350)}
+["cfgBase","cfgKey","cfgModelManual","cfgPath"].forEach(function(id){
+ $(id).addEventListener("input",function(){autoSaveCfg(true)});});
+["setBase","setKey","setModel","setPath","setTemp","setMaxTok"].forEach(function(id){
+ $(id).addEventListener("input",function(){autoSaveCfg(false)});});
+var _autoP=null;
+function autoSavePrompts(){clearTimeout(_autoP);_autoP=setTimeout(function(){
+ try{readPromptsFromUI();save(LS.prompts,prompts)}catch(e){}},500)}
 $("btnModels").addEventListener("click",function(){fetchModels(false)});
 $("btnModels2").addEventListener("click",function(){fetchModels(true)});
 var _dbT=null;function debRenderModels(){clearTimeout(_dbT);_dbT=setTimeout(renderModelLists,180)}
@@ -1262,6 +1296,11 @@ $("btnAddRegex").addEventListener("click",function(){readPromptsFromUI();prompts
 $("btnSavePrompts").addEventListener("click",function(){
  readPromptsFromUI();save(LS.prompts,prompts);showMsg($("promptMsg"),"提示词设置已保存到本机。","ok");
 });
+["promptSystem","promptTemplate","cheatText"].forEach(function(id){
+ $(id).addEventListener("input",autoSavePrompts);});
+$("cheatOn").addEventListener("change",autoSavePrompts);
+document.addEventListener("input",function(e){
+ if(e.target&&(e.target.hasAttribute("data-rf")||e.target.hasAttribute("data-rr")))autoSavePrompts();});
 $("btnResetPrompts").addEventListener("click",function(){
  prompts={system:DEFAULT_SYSTEM,template:DEFAULT_TEMPLATE,regex:[],cheatOn:true,cheat:DEFAULT_CHEAT};
  save(LS.prompts,prompts);syncPromptInputs();showMsg($("promptMsg"),"已恢复默认。","ok");
