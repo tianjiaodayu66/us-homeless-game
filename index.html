@@ -497,7 +497,7 @@ function renderStory(){
  else{var _off=Math.max(0,state.history.length-30);
   box.innerHTML=(_off?'<div class="sub" style="text-align:center;padding:8px">只显示最近 30 条，更早的 '+_off+' 条已保存在存档与记忆摘要中。</div>':"")
   +state.history.slice(_off).map(function(h,j){var i=_off+j;
-  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情")+'</div><div class="story">'+esc(stripMeta(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button>':"")+'</div>';
+  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情")+'</div><div class="story">'+esc(h.role==="user"?h.content:cleanStory(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button>':"")+'</div>';
  }).join("");
   box.querySelectorAll("[data-regen]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();confirmRegen(Number(b.dataset.regen))})});
   box.querySelectorAll(".turn[data-idx]").forEach(function(el){var idx=Number(el.dataset.idx);if(!state.history[idx]||state.history[idx].role==="user")return;var tm=null;
@@ -895,8 +895,84 @@ function parseSSEChunk(state,chunk,onDelta,onThink){
   if(c){state.text+=c;if(onDelta)onDelta(state.text)}
  });
 }
-function stripThink(t){return String(t||"").replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<thinking>[\s\S]*?<\/thinking>/gi,"").trim()}
-function stripMeta(t){t=stripThink(t);var meta=/^(I\b|I'|I'll|Let me|Let's|The user\b|Also,|One thing\b|Structure:|example had|We need\b|Now I\b|First, I\b|Note:|Reasoning\b|Thinking\b|Wait,|Hmm\b|Okay,|So, I\b|But I\b|And I\b)/i;var blocks=t.split(/\n\s*\n/);while(blocks.length>1){var b=blocks[0].trim();if(!b){blocks.shift();continue}var ascii=(b.match(/[A-Za-z]/g)||[]).length,han=(b.match(/[\u4e00-\u9fff]/g)||[]).length;if(meta.test(b)&&ascii>han*2&&b.indexOf("```")<0){blocks.shift();continue}break}return blocks.join("\n\n").trim()}
+function stripThink(t){t=String(t||"");
+ t=t.replace(/<(think|thinking|reasoning|analysis|reflection|scratchpad)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
+ t=t.replace(/<(think|thinking|reasoning|analysis|reflection|scratchpad)\b[^>]*>[\s\S]*$/gi,""); // 未闭合(流式中)
+ t=t.replace(/<\/?(think|thinking|reasoning|analysis|reflection|scratchpad)\b[^>]*>/gi,"");
+ return t.trim()}
+function _hanCount(x){return (String(x).match(/[\u3400-\u9fff]/g)||[]).length}
+function _asciiCount(x){return (String(x).match(/[A-Za-z]/g)||[]).length}
+function _isDataJson(x){return /"(stats|inventory|characters|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame)"\s*:/.test(x)||/^\s*[\{\[]/.test(x)&&/"(name|desc|relation)"\s*:/.test(x)}
+function _balancedEnd(t,i){var open=t.charAt(i),close=open==="{"?"}":"]",depth=0,inStr=false,esc=false;
+ for(var j=i;j<t.length;j++){var c=t.charAt(j);
+  if(inStr){if(esc)esc=false;else if(c==="\\")esc=true;else if(c==='"')inStr=false;continue}
+  if(c==='"'){inStr=true;continue}
+  if(c===open)depth++;else if(c===close){depth--;if(depth===0)return j}}
+ return -1}
+function _stripJsonBlocks(t){var out="",i=0;
+ while(i<t.length){var c=t.charAt(i);
+  if(c==="{"||c==="["){var end=_balancedEnd(t,i);
+   if(end<0){var tail=t.slice(i);if(_isDataJson(tail)||/"[A-Za-z_]+"\s*:/.test(tail))break;out+=c;i++;continue}
+   var cand=t.slice(i,end+1);
+   if(_isDataJson(cand)){i=end+1;continue}}
+  out+=c;i++}
+ return out}
+function _cleanStory(t,keepData){t=stripThink(t);
+ if(!keepData){
+  t=t.replace(/```([A-Za-z0-9_-]*)[^\S\n]*\n?([\s\S]*?)```/g,function(m,lang,inner){
+   if(/json/i.test(lang)||_isDataJson(inner)||/^\s*[\{\[]/.test(inner))return "\n";
+   return "\n"+inner+"\n"});
+  t=t.replace(/```([A-Za-z0-9_-]*)[^\S\n]*\n?([\s\S]*)$/,function(m,lang,tail){
+   if(/json/i.test(lang)||_isDataJson(tail)||/^\s*[\{\[]/.test(tail)||tail.indexOf('"stats"')>=0)return "";
+   return tail}); // 流式未闭合围栏
+  t=_stripJsonBlocks(t);
+ }
+ var metaRe=/^(I\b|I'|I’ll|I'll|Let me|Let's|Let us|The user\b|The prompt\b|Also,|One thing\b|Structure\b|example had|We need\b|Now I\b|First,? I\b|Note:|Reasoning\b|Thinking\b|Analysis\b|Wait,|Hmm\b|Okay,|So,? I\b|But I\b|And I\b|Here is\b|Here's\b|In this (scene|response|story)\b|The (story|narrative|response) (should|will|needs)\b|Narrative paragraph\b|Response:|Output:|Final answer\b)/i;
+ var lines=t.split("\n"),kept=[];
+ for(var li=0;li<lines.length;li++){var line=lines[li],trim=line.trim();
+  if(!trim){kept.push("");continue}
+  if(/^```/.test(trim)||/^(-{3,}|\*{3,}|={3,}|_{3,})$/.test(trim))continue;
+  if(!keepData&&/^[\{\[\]\},:]+$/.test(trim))continue;
+  if(!keepData&&/^"(stats|inventory|characters|choices|day|location|city|memory|health|hunger|mind|money|moneyDelta|fame|name|desc|relation)"\s*:/.test(trim))continue;
+  if(!keepData&&/^[A-Za-z_][A-Za-z0-9_]*\s*:\s*[\{\[\"0-9]/.test(trim)&&_hanCount(trim)===0)continue;
+  if(/^(json|JSON|数据|面板数据|状态数据)\s*[:：]?\s*$/.test(trim))continue;
+  var han=_hanCount(trim),asc=_asciiCount(trim);
+  var isChoice=/^\s*(?:选项\s*)?[1-9]\s*[.、:：)]\s*\S/.test(trim);
+  if(metaRe.test(trim)&&asc>han&&!(keepData&&_isDataJson(trim)))continue;
+  if(!isChoice&&han===0&&asc>=28)continue; // 整行英文(元叙述/思考),中文剧情里的英文名不受影响
+  if(!isChoice&&han>0&&han<8&&asc>=40&&asc>han*5)continue; // 夹少量中文的英文元段落
+  if(han===0){
+   if(/^[A-Za-z]{1,3}$/.test(trim))continue; // 孤立字母
+   if(/^[A-Za-z]+$/.test(trim)&&(trim.length<=14))continue; // 单个杂字母串/单词行
+   if(/^[A-Za-z\s'’.,!?-]+$/.test(trim)&&trim.length<=16)continue;
+   var letters=trim.replace(/[^A-Za-z]/g,""),vowels=(letters.match(/[aeiouyAEIOUY]/g)||[]).length;
+   if(letters.length>=6&&vowels/letters.length<0.12)continue; // 无元音乱码行
+   if(/^[^A-Za-z\u3400-\u9fff]+$/.test(trim)&&trim.length<=20)continue; // 纯符号行
+   if(/(.)\1{5,}/.test(trim)&&asc>=6)continue; // aaaaaa 类
+  }
+  // 行内乱码词:长且几乎无元音的英文串(地名/人名一般有元音,不误伤)
+  line=line.replace(/\b[A-Za-z]{6,}\b/g,function(w){
+   var v=(w.match(/[aeiouyAEIOUY]/g)||[]).length;
+   return v/w.length<0.12?"":w});
+  line=line.replace(/([\u3400-\u9fff])\s+[a-z]\s+(?=[\u3400-\u9fff])/g,"$1"); // 中文间孤立小写字母
+  line=line.replace(/\*\*([^*]+)\*\*/g,"$1").replace(/^#{1,6}\s+/,"");
+  kept.push(line.replace(/[ \t]{2,}/g," ").replace(/\s+([，。！？；：、,.!?;:])/g,"$1"));
+ }
+ t=kept.join("\n");
+ // 段落级:整段英文/元叙述(保留编号选项段)
+ var blocks=t.split(/\n\s*\n/),outBlocks=[];
+ for(var bi=0;bi<blocks.length;bi++){var b=blocks[bi].trim();if(!b)continue;
+  var bh=_hanCount(b),ba=_asciiCount(b);
+  var choiceBlock=b.split("\n").every(function(x){return !x.trim()||/^\s*(?:选项\s*)?[1-9]\s*[.、:：)]/.test(x)});
+  if(!choiceBlock&&!(keepData&&_isDataJson(b))){
+   if(bh===0&&ba>=20)continue;
+   if(metaRe.test(b)&&ba>bh)continue;
+   if(bh<10&&ba>=60&&ba>bh*6)continue;
+  }
+  outBlocks.push(b)}
+ return outBlocks.join("\n\n").replace(/\n{3,}/g,"\n\n").trim()}
+function cleanStory(t){return _cleanStory(t,false)}
+function stripMeta(t){return _cleanStory(t,true)} // 原始管线:清思考/元叙述但保留末尾JSON供parseReply解析面板
 function extractContent(j){try{var ch=j.choices&&j.choices[0];if(!ch)return"";var m=ch.message||ch.delta||{};var c=m.content||ch.text||m.text||"";if(Array.isArray(c))c=c.map(function(x){return typeof x==="string"?x:(x.text||x.content||"")}).join("");return stripMeta(c)}catch(e){return""}}
 function callChatOnce(messages,onDelta,onThink,stream,opts){opts=opts||{};
  return new Promise(function(resolve,reject){
@@ -991,9 +1067,13 @@ function applyRegex(text){
 }
 function parseReply(raw){raw=stripMeta(raw);
  var data=null;
- var m=raw.match(/```json\s*([\s\S]*?)```/i);
+ var m=raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
  if(m){try{data=JSON.parse(m[1])}catch(e){}}
- var text=raw.replace(/```json[\s\S]*?```/gi,"").trim();
+ if(!data){for(var _i=0;_i<raw.length;_i++){if(raw.charAt(_i)!=="{")continue;
+   var _e=_balancedEnd(raw,_i);if(_e<0)break;var _cand=raw.slice(_i,_e+1);
+   if(!_isDataJson(_cand))continue;
+   try{data=JSON.parse(_cand);if(data)break}catch(e){}}}
+ var text=cleanStory(raw);
  if(data){
   if(typeof data.day==="number")state.day=data.day;
   if(data.location)state.location=String(data.location);
@@ -1010,7 +1090,7 @@ function parseReply(raw){raw=stripMeta(raw);
    else state.characters.push({name:name,desc:String(c.desc||""),relation:String(c.relation||"")});
   });
   if(data.memory)state.memory=String(data.memory);
-  if(Array.isArray(data.choices)&&data.choices.length)state.choices=data.choices.map(String);
+  if(Array.isArray(data.choices)&&data.choices.length)state.choices=data.choices.map(function(c){return cleanStory(String(c)).replace(/^\s*(?:选项\s*)?[1-9]\s*[.、:：)]\s*/,"")}).filter(Boolean);
  }
  if(!data||!Array.isArray(data.choices)||!data.choices.length){
   var found=[];var lines=text.split("\n");
@@ -1063,7 +1143,7 @@ function sendAction(action,isRetry){
   .replace(/\{\{memory\}\}/g,String(state.memory||"（无）").slice(0,1200));
  var msgs=[{role:"system",content:sys}];
  state.history.slice(-13,-1).forEach(function(h){
-  msgs.push({role:h.role==="user"?"user":"assistant",content:String(h.content).slice(0,1500)});
+  msgs.push({role:h.role==="user"?"user":"assistant",content:(h.role==="user"?String(h.content):cleanStory(h.content)).slice(0,1500)});
  });
  msgs.push({role:"user",content:userMsg});
  var liveIdx=state.history.length;
@@ -1071,7 +1151,7 @@ function sendAction(action,isRetry){
  var lastPaint=0;
  callChat(msgs,function(partial){
   thinking=false;chars=partial.length;
-  var txt=stripMeta(partial.replace(/```json[\s\S]*$/,""))||"…";
+  var txt=cleanStory(partial)||"…";
   state.history[liveIdx].content=txt;
   var now=Date.now();if(now-lastPaint<90)return;lastPaint=now;
   var node=document.querySelector('.turn[data-idx="'+liveIdx+'"] .story');
@@ -1081,7 +1161,7 @@ function sendAction(action,isRetry){
   var __before=statSnapshot();
   var text=parseReply(applyRegex(raw));
   statPopups(__before);
-  state.history[liveIdx].content=text||raw;
+  state.history[liveIdx].content=text||cleanStory(raw)||"…";
   persist();renderAll();sfx("done");
   window.scrollTo(0,document.body.scrollHeight);
  })
@@ -1104,7 +1184,7 @@ $("btnSummary").addEventListener("click",function(){
  var hist=state.history.slice(-20).map(function(h){return (h.role==="user"?"玩家：":"剧情：")+h.content}).join("\n").slice(0,8000);
  callChat([{role:"system",content:"把下面的游戏剧情压缩成不超过300字的长期记忆摘要：人物、关系、地点、重要事件、未了之事。用中文，只输出摘要。"},
   {role:"user",content:hist}],null)
- .then(function(t){state.memory=String(t).trim();persist();renderAll();showMsg($("gameMsg"),"记忆摘要已更新并保存。","ok")})
+ .then(function(t){state.memory=cleanStory(t);persist();renderAll();showMsg($("gameMsg"),"记忆摘要已更新并保存。","ok")})
  .catch(function(e){showMsg($("gameMsg"),friendlyErr(e),"err")});
 });
 $("btnNewGame").addEventListener("click",function(){
