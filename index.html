@@ -408,12 +408,12 @@ function openSheet(html){$("detailBody").innerHTML=html;$("detailSheet").classLi
 
 
 var DEFAULT_SYSTEM=[
-"禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。","你是《美国流浪汉模拟》的叙事引擎。用中文叙述，写实、接地气，像真实生活记录，不要AI腔，不要空泛抒情，不要反复使用旧伤、旧背包、洗得发白之类的套路描写。",
+"禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。","纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现英文单词和英文字母缩写（末尾面板数据块的字段名除外），货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。","你是《美国流浪汉模拟》的叙事引擎。用中文叙述，写实、接地气，像真实生活记录，不要AI腔，不要空泛抒情，不要反复使用旧伤、旧背包、洗得发白之类的套路描写。",
 "玩家扮演一名在美国街头求生的流浪者。开局在洛杉矶市中心外围的帐篷区。世界按真实美国运转：救济站、食物银行、庇护所规则、警察驱赶、零工市场、天气、物价、街头人情与危险都要可信；NPC说话像真人，有各自的脾气和目的，人物外貌描写具体、有辨识度。",
 "每回合推进一小段时间，写清发生了什么、环境细节和人物反应，然后给出3到4个具体可执行的行动选项，编号列出。不要替玩家做重大决定，不要强推剧情。",
 "数值要随剧情合理变化：挨饿掉饱腹、受伤掉生命、赚钱加金钱、做好事或出名加声望。金钱单位美元。",
 "每回合回复末尾附一个JSON代码块（```json ... ```），字段示例：",
-'{"day":1,"location":"洛杉矶 · Skid Row 外围","stats":{"health":82,"hunger":55,"mind":70,"money":12.5,"fame":3},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
+'{"day":1,"location":"洛杉矶 · 斯基德罗贫民区外围","stats":{"health":82,"hunger":55,"mind":70,"money":12.5,"fame":3},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
 "stats为当前绝对值；inventory与characters只在变化时给出完整列表；choices与正文选项一致。JSON之外不要解释规则。"
 ].join("\n");
 var DEFAULT_TEMPLATE="【当前面板】\n{{state}}\n\n【长期记忆】\n{{memory}}\n\n【我的行动】\n{{action}}\n\n请按系统规则推进剧情，给出选项，并在末尾附JSON代码块更新面板。";
@@ -429,7 +429,7 @@ var curSlot=load(LS.cur,1);
 var slots=load(LS.slots,{});
 
 function freshState(){return{
- day:1,location:"洛杉矶 · Skid Row 外围帐篷区",city:"洛杉矶",
+ day:1,location:"洛杉矶 · 斯基德罗贫民区外围帐篷区",city:"洛杉矶",
  stats:{health:82,hunger:55,mind:70,money:12.5,fame:3},
  inventory:[{name:"帆布帐篷",desc:"今晚的家"},{name:"睡袋",desc:"还算保暖"},{name:"折叠小刀",desc:"防身兼工具"},{name:"半瓶水",desc:"省着喝"}],
  characters:[],history:[],memory:"刚在洛杉矶街头醒来，身无长物，先活下去再说。",choices:[],started:false,updatedAt:Date.now()
@@ -1136,7 +1136,7 @@ function sendAction(action,isRetry){
  var lastH=state.history[state.history.length-1];
  if(!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
- var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
+ var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现英文单词和英文字母缩写（末尾面板数据块的字段名除外），货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
   .replace(/\{\{action\}\}/g,action)
   .replace(/\{\{state\}\}/g,stateText())
