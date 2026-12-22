@@ -5,8 +5,8 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--bg:#0c1322;--card:#16233c;--card2:#1d2c49;--ink:#f3ead8;--mut:#a9b2c6;--amber:#f0a832;--amber2:#ffc95e;--rust:#c8502e;--line:#2c3d5f;--green:#7fb069;--red:#e06a5a}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;overscroll-behavior-y:none}
-body{padding-bottom:72px;min-height:100dvh;-webkit-overflow-scrolling:touch}
+html{margin:0;padding:0;background:#0d1526;overscroll-behavior:none}body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;overscroll-behavior-y:none}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom));min-height:100dvh;-webkit-overflow-scrolling:touch;overscroll-behavior:none}* {will-change:auto}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .hero{background:#16264a;color:#fff;padding:calc(16px + env(safe-area-inset-top)) 20px 18px}
 .hero .kicker{font-size:11px;letter-spacing:3px;color:var(--amber2);font-weight:700}
@@ -19,7 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .rescap svg{width:15px;height:15px;stroke:var(--amber2);fill:none;stroke-width:2}
 .rescap b{color:var(--amber2)}.rescap.warn b{color:#ff9a7a}
 .wrap{max-width:680px;margin:12px auto 0;padding:0 12px 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 15px;margin-bottom:13px}
+.card{background:var(--card);border:none;border-radius:8px;padding:16px 15px;margin-bottom:13px}
 .card h2{margin:0 0 5px;font-size:17px}.card h3{margin:14px 0 7px;font-size:14px;color:var(--amber2)}
 .sub{color:var(--mut);font-size:12.5px;line-height:1.6}
 label{display:block;font-size:13px;color:var(--amber2);margin:12px 0 6px;font-weight:700}
@@ -36,17 +36,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .msg.info{display:block;background:#33270f;color:var(--amber2);border:1px solid var(--amber)}
 .view{display:none}.view.on{display:block}
 .rings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
-.ring{text-align:center;background:#182842;border:1px solid var(--line);border-radius:12px;padding:10px 2px 8px}
+.ring{text-align:center;background:#182842;border:1px solid var(--line);border-radius:8px;padding:10px 2px 8px}
 .ring svg{width:50px;height:50px;transform:rotate(-90deg)}
 .ring .bgc{fill:none;stroke:#2c3d5f;stroke-width:6}.ring .fgc{fill:none;stroke:var(--amber);stroke-width:6;stroke-linecap:round}
 .ring .num{font-size:15px;font-weight:800;margin-top:-37px;height:22px;color:#fff}.ring .k{font-size:11.5px;color:var(--mut);margin-top:11px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
 .chip{background:#0e1830;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;color:#ffe2ae}
-.story{line-height:1.95;font-size:16px;white-space:pre-wrap;word-break:break-word}
-.turn{border-bottom:1px dashed var(--line);padding:13px 2px}.turn:last-child{border-bottom:none}
+.story{transform:none;line-height:1.95;font-size:16px;white-space:pre-wrap;word-break:break-word}
+.turn{border-bottom:none;padding:13px 2px;contain:layout style}.turn:last-child{border-bottom:none}
 .turn .who{font-size:11.5px;color:var(--amber);font-weight:800;margin-bottom:5px;letter-spacing:2px}
 .turn.me .who{color:var(--green)}.turn.me{background:#14231a;border-radius:10px;padding-left:10px;padding-right:10px}
-.choice{display:block;width:100%;min-height:56px;text-align:left;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin:9px 0;font-size:14.5px;line-height:1.6;color:var(--ink)}
+.choice{display:block;width:100%;min-height:56px;text-align:left;background:var(--card2);border:none;border-radius:8px;padding:13px 14px;margin:9px 0;font-size:14.5px;line-height:1.6;color:var(--ink)}
 .choice .ct{display:flex;gap:10px;align-items:flex-start}
 .choice .no{flex:0 0 auto;width:24px;height:24px;border-radius:7px;background:var(--amber);color:#201106;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
 .costrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-left:34px}
@@ -55,12 +55,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .divider{display:flex;align-items:center;gap:10px;color:var(--amber);font-size:12.5px;margin:16px 0 4px;font-weight:800;letter-spacing:2px}
 .divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
 .actiondock textarea{min-height:56px}.actiondock .btn.primary{padding:15px;font-size:16px}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:#0a101d;border-top:1px solid var(--line);display:flex;padding-bottom:0;z-index:70}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:#0d1526;border-top:none;display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:70}
 .tab{flex:1;background:none;border:none;padding:8px 0;font-size:11.5px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tab.on{color:var(--amber2);font-weight:800}
 .tab.on:before{content:"";position:absolute;top:0;width:34px;height:3px;background:var(--amber)}
-.mapbox{position:relative;border:1px solid #35507e;border-radius:14px;overflow:hidden;background:#16283f}
+.mapbox{position:relative;border:1px solid #35507e;border-radius:8px;overflow:hidden;background:#16283f}
 .mapbox svg.us{display:block;width:100%;height:auto;touch-action:none}
 .st{fill:#2a4066;stroke:#7d94bd;stroke-width:.9;stroke-linejoin:round;cursor:pointer}
 .st.sel{fill:var(--amber)}.st.cur{fill:#e06a3b}
@@ -75,46 +75,46 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber)}
 .maplegend{position:absolute;left:10px;bottom:10px;z-index:5;display:flex;gap:6px}
 .maplegend span{background:#0a101d;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:700}
 .maplegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-.item{display:flex;align-items:center;gap:12px;background:#182842;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:8px 0}
+.item{display:flex;align-items:center;gap:12px;background:#182842;border:none;border-radius:8px;padding:11px 13px;margin:8px 0}
 .item .grow{flex:1;min-width:0}.item .t{font-weight:700}.item .d{font-size:12.5px;color:var(--mut);line-height:1.55;margin-top:2px}
-.avatar{flex:0 0 auto;width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;color:#fff}
-.itemicon{flex:0 0 auto;width:46px;height:46px;border-radius:12px;background:#22365a;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.avatar{flex:0 0 auto;width:48px;height:48px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;color:#fff}
+.itemicon{flex:0 0 auto;width:46px;height:46px;border-radius:8px;background:#22365a;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
 .itemicon svg{width:26px;height:26px;stroke:var(--amber2);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 .switch input{width:23px;height:23px;accent-color:var(--amber)}
 .regexrow{display:flex;gap:8px;margin:8px 0}.regexrow input{flex:1;min-width:0}
-.slot{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:8px 0;background:#14213a}
+.slot{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:11px 13px;margin:8px 0;background:#14213a}
 .loading{text-align:center;color:var(--mut);padding:14px;font-size:13.5px}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--amber);border-radius:50%;vertical-align:-3px;margin-right:7px}
 .topbar{display:flex;align-items:center;gap:9px;margin-bottom:12px}.topbar .grow{flex:1}
 .pill{background:#0e1830;border:1px solid var(--line);color:#ffe2ae;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(4,7,14,.85);z-index:90;display:none;align-items:flex-end;justify-content:center}
 .modal.on{display:flex}
-.sheet{background:var(--card);width:100%;max-width:680px;max-height:92dvh;overflow:auto;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;padding:14px 17px calc(19px + env(safe-area-inset-bottom))}
+.sheet{background:var(--card);width:100%;max-width:680px;max-height:92dvh;overflow:auto;border:1px solid var(--line);border-bottom:none;border-radius:10px 10px 0 0;padding:14px 17px calc(19px + env(safe-area-inset-bottom))}
 .sheet:before{content:"";display:block;width:42px;height:5px;border-radius:99px;background:#3a5078;margin:0 auto 13px}
 .sheet h2{margin:0 0 4px}.sheet .bigavatar{width:70px;height:70px;border-radius:16px;font-size:28px;margin-bottom:11px}
-.mode{display:flex;gap:11px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:9px 0;background:#0e1830;color:var(--ink);width:100%;text-align:left}
+.mode{display:flex;gap:11px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:12px 13px;margin:9px 0;background:#0e1830;color:var(--ink);width:100%;text-align:left}
 .mode.sel{border-color:var(--amber);background:#33270f}
 .mode .ic{font-size:23px}.mode .grow{flex:1}.mode .t{font-weight:800}.mode .d{font-size:12.5px;color:var(--mut);line-height:1.55}
-.route{display:flex;align-items:center;gap:8px;background:#0a101d;border:1px solid var(--line);color:#ffe9b8;border-radius:12px;padding:12px 14px;margin:12px 0;font-weight:700}
+.route{display:flex;align-items:center;gap:8px;background:#0a101d;border:1px solid var(--line);color:#ffe9b8;border-radius:8px;padding:12px 14px;margin:12px 0;font-weight:700}
 .route .arr{flex:1;text-align:center;color:var(--amber);font-size:12px}
 .tag{display:inline-block;background:#33270f;border:1px solid var(--amber);border-radius:7px;padding:1px 7px;font-size:11px;color:var(--amber2);margin-left:5px;font-weight:700}
 #toasts{position:fixed;top:60px;right:12px;z-index:120;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{background:#0a101d;border:1px solid var(--line);border-left:4px solid var(--amber);color:#fff;border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700}
 .toast.up{border-left-color:var(--green)}.toast.down{border-left-color:#e06a3b}.toast b{color:var(--amber2)}
 .genbar{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#33270f;border:1px solid var(--amber);border-radius:10px;padding:10px 12px;margin-top:11px;font-size:13px;color:var(--amber2)}
-.think{color:var(--mut);font-size:12.5px;font-style:italic;margin:6px 0}
+.think{display:none!important}.regenbtn{margin-top:8px;background:none;border:none;color:var(--mut);font-size:12px;padding:6px 2px}
 .modelsearch{margin-top:10px}
 .modellist{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
-.modelcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#182842;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink)}
+.modelcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#182842;border:none;border-radius:8px;padding:10px 12px;color:var(--ink)}
 .modelcard.sel{border-color:var(--amber);background:#33270f}
 .modelcard .mn{flex:1;min-width:0;font-weight:700;font-size:14px;word-break:break-all;line-height:1.4}
 .modelcard .mp{font-size:11.5px;color:var(--mut);margin-top:2px}
 .modelcard .ck{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:#201106;font-weight:800;font-size:13px}
 .modelcard.sel .ck{background:var(--amber);border-color:transparent}
-.micon{flex:0 0 auto;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.micon{flex:0 0 auto;width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center}
 .micon svg{width:28px;height:28px}.micon.sm{width:25px;height:25px;border-radius:7px}.micon.sm svg{width:17px;height:17px}
-.curmodel{display:flex;align-items:center;gap:11px;background:#0e1830;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:6px}
+.curmodel{display:flex;align-items:center;gap:11px;background:#0e1830;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:6px}
 .curmodel .mn{font-weight:700;word-break:break-all;line-height:1.4}
 .pill.modelpill{display:inline-flex;align-items:center;gap:7px;max-width:52vw}
 .pill.modelpill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -334,7 +334,7 @@ function openSheet(html){$("detailBody").innerHTML=html;$("detailSheet").classLi
 
 
 var DEFAULT_SYSTEM=[
-"你是《美国流浪汉模拟》的叙事引擎。用中文叙述，写实、接地气，像真实生活记录，不要AI腔，不要空泛抒情，不要反复使用旧伤、旧背包、洗得发白之类的套路描写。",
+"禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。","你是《美国流浪汉模拟》的叙事引擎。用中文叙述，写实、接地气，像真实生活记录，不要AI腔，不要空泛抒情，不要反复使用旧伤、旧背包、洗得发白之类的套路描写。",
 "玩家扮演一名在美国街头求生的流浪者。开局在洛杉矶市中心外围的帐篷区。世界按真实美国运转：救济站、食物银行、庇护所规则、警察驱赶、零工市场、天气、物价、街头人情与危险都要可信；NPC说话像真人，有各自的脾气和目的，人物外貌描写具体、有辨识度。",
 "每回合推进一小段时间，写清发生了什么、环境细节和人物反应，然后给出3到4个具体可执行的行动选项，编号列出。不要替玩家做重大决定，不要强推剧情。",
 "数值要随剧情合理变化：挨饿掉饱腹、受伤掉生命、赚钱加金钱、做好事或出名加声望。金钱单位美元。",
@@ -423,8 +423,13 @@ function renderStory(){
  else{var _off=Math.max(0,state.history.length-30);
   box.innerHTML=(_off?'<div class="sub" style="text-align:center;padding:8px">只显示最近 30 条，更早的 '+_off+' 条已保存在存档与记忆摘要中。</div>':"")
   +state.history.slice(_off).map(function(h,j){var i=_off+j;
-  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情")+'</div><div class="story">'+esc(h.content)+'</div></div>';
- }).join("")}
+  return '<div class="turn '+(h.role==="user"?"me":"")+'" data-idx="'+i+'"><div class="who">'+(h.role==="user"?"你的行动":"剧情")+'</div><div class="story">'+esc(stripMeta(h.content))+'</div>'+(h.role!=="user"?'<button class="regenbtn" data-regen="'+i+'">↻ 重新生成</button>':"")+'</div>';
+ }).join("");
+  box.querySelectorAll("[data-regen]").forEach(function(b){b.addEventListener("click",function(ev){ev.stopPropagation();confirmRegen(Number(b.dataset.regen))})});
+  box.querySelectorAll(".turn[data-idx]").forEach(function(el){var idx=Number(el.dataset.idx);if(!state.history[idx]||state.history[idx].role==="user")return;var tm=null;
+   el.addEventListener("touchstart",function(){tm=setTimeout(function(){confirmRegen(idx)},550)},{passive:true});
+   ["touchend","touchmove","touchcancel"].forEach(function(ev){el.addEventListener(ev,function(){clearTimeout(tm)},{passive:true})});
+   el.addEventListener("contextmenu",function(e){e.preventDefault();confirmRegen(idx)});});}
  var cb=$("choiceBox");
  if(state.choices&&state.choices.length){
   cb.innerHTML='<div class="divider">选择你的行动</div>'+state.choices.map(function(c,i){
@@ -810,17 +815,18 @@ function parseSSEChunk(state,chunk,onDelta,onThink){
   var ch=j.choices&&j.choices[0];if(!ch)return;
   var d=ch.delta||ch.message||{};
   var rc=d.reasoning_content||d.reasoning||d.thinking||"";
-  if(rc){state.reasoning=(state.reasoning||"")+String(rc);if(onThink)onThink(String(rc))}
+  if(rc){state.reasoning=(state.reasoning||"")+String(rc);if(onThink)onThink("thinking")}
   var c=d.content||ch.text||d.text||"";
   if(Array.isArray(c))c=c.map(function(x){return typeof x==="string"?x:(x.text||x.content||"")}).join("");
   if(c){state.text+=c;if(onDelta)onDelta(state.text)}
  });
 }
 function stripThink(t){return String(t||"").replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<thinking>[\s\S]*?<\/thinking>/gi,"").trim()}
-function extractContent(j){try{var ch=j.choices&&j.choices[0];if(!ch)return"";var m=ch.message||ch.delta||{};var c=m.content||ch.text||m.text||"";if(Array.isArray(c))c=c.map(function(x){return typeof x==="string"?x:(x.text||x.content||"")}).join("");if(!c)c=m.reasoning_content||m.reasoning||"";return stripThink(c)}catch(e){return""}}
-function callChatOnce(messages,onDelta,onThink,stream){
+function stripMeta(t){t=stripThink(t);var meta=/^(I\b|I'|I'll|Let me|Let's|The user\b|Also,|One thing\b|Structure:|example had|We need\b|Now I\b|First, I\b|Note:|Reasoning\b|Thinking\b|Wait,|Hmm\b|Okay,|So, I\b|But I\b|And I\b)/i;var blocks=t.split(/\n\s*\n/);while(blocks.length>1){var b=blocks[0].trim();if(!b){blocks.shift();continue}var ascii=(b.match(/[A-Za-z]/g)||[]).length,han=(b.match(/[\u4e00-\u9fff]/g)||[]).length;if(meta.test(b)&&ascii>han*2&&b.indexOf("```")<0){blocks.shift();continue}break}return blocks.join("\n\n").trim()}
+function extractContent(j){try{var ch=j.choices&&j.choices[0];if(!ch)return"";var m=ch.message||ch.delta||{};var c=m.content||ch.text||m.text||"";if(Array.isArray(c))c=c.map(function(x){return typeof x==="string"?x:(x.text||x.content||"")}).join("");return stripMeta(c)}catch(e){return""}}
+function callChatOnce(messages,onDelta,onThink,stream,opts){opts=opts||{};
  return new Promise(function(resolve,reject){
-  var body={model:config.model,messages:messages,temperature:(config.temperature==null?0.9:config.temperature),max_tokens:(Math.max(config.maxTokens||0,3000)),stream:!!stream};
+  var body={model:config.model,messages:messages,temperature:(config.temperature==null?0.9:config.temperature),max_tokens:(Math.max(config.maxTokens||0,opts.maxTokens||3000)),stream:!!stream};
   var url=normBase(config.base)+chatPath();
   var done=false,timer=null;
   function finish(fn,v){if(done)return;done=true;clearTimeout(timer);__curCancel=null;fn(v)}
@@ -832,9 +838,9 @@ function callChatOnce(messages,onDelta,onThink,stream){
     if(r.status<200||r.status>=300)throw new Error("接口返回 HTTP "+r.status+"："+String(r.text||"").slice(0,300));
     var j;try{j=r.json()}catch(e){throw new Error("接口返回的不是 JSON："+String(r.text||"").slice(0,200))}
     var m=j.choices&&j.choices[0]&&(j.choices[0].message||{});
-    if(m.reasoning_content&&onThink)onThink(String(m.reasoning_content));
+    if((m.reasoning_content||m.reasoning)&&onThink)onThink("thinking");
     var c=extractContent(j);
-    if(!c)throw new Error("接口没返回内容（可能模型只输出了思考），换个模型试试。");
+    if(!c){var er=new Error("模型只输出了思考、没给正文");er.onlyReasoning=true;throw er}
     if(onDelta)onDelta(c);finish(resolve,c);
    }).catch(function(e){finish(reject,e)});
    return;
@@ -851,8 +857,8 @@ function callChatOnce(messages,onDelta,onThink,stream){
     if(!st.text&&text){ // 接口没走流式，直接给了完整JSON
      try{var j=JSON.parse(text);st.text=extractContent(j);if(st.text&&onDelta)onDelta(st.text)}catch(e){}
     }
-    if(!st.text&&st.reasoning)st.text=stripThink(st.reasoning);
-    if(!st.text){finish(reject,new Error("接口没返回内容（可能模型只输出了思考），换个模型试试。"));return}
+    st.text=stripMeta(st.text);
+    if(!st.text){var er=new Error("模型只输出了思考、没给正文");er.onlyReasoning=!!st.reasoning;finish(reject,er);return}
     finish(resolve,st.text);
    };
    cancelReq=function(){try{AndroidHttp.cancel&&AndroidHttp.cancel(id)}catch(e){}delete __streamCbs[id];delete __cbs[id]};
@@ -873,8 +879,8 @@ function callChatOnce(messages,onDelta,onThink,stream){
     })}
     return pump();
    }).then(function(t){
-    if(!t&&st.reasoning)t=stripThink(st.reasoning);
-    if(!t)throw new Error("接口没返回内容（可能模型只输出了思考），换个模型试试。");
+    t=stripMeta(t||st.text||"");
+    if(!t){var er=new Error("模型只输出了思考、没给正文");er.onlyReasoning=!!st.reasoning;throw er}
     finish(resolve,t);
    }).catch(function(e){finish(reject,e)});
   }else finish(reject,new Error("当前环境不支持流式请求"));
@@ -887,9 +893,13 @@ function callChat(messages,onDelta,onThink){
  var wrap=function(t){got=t;if(onDelta)onDelta(t)};
  return callChatOnce(messages,wrap,onThink,true).catch(function(e){
   if(/已取消/.test(String(e&&e.message||e)))throw e;
-  if(got&&got.length>20)throw e; // 已收到正文不重发，避免重复
-  if(onThink)onThink("流式失败，自动改用普通模式重试…");
-  return callChatOnce(messages,onDelta,onThink,false);
+  if(got&&stripMeta(got).length>20)throw e; // 已收到正文不重发，避免重复
+  if(onThink)onThink("retry");
+  var retryMsgs=messages.concat([{role:"user",content:"直接输出正文，不要思考过程。不要输出推理、分析、计划或英文元叙述，只输出中文剧情正文、选项和末尾JSON代码块。"}]);
+  return callChatOnce(retryMsgs,onDelta,onThink,false,{maxTokens:6000}).catch(function(e2){
+   if(e2&&e2.onlyReasoning)throw new Error("这个模型这次只输出了思考、没给正文，已自动重试仍不行，换个模型试试。");
+   throw e2;
+  });
  });
 }
 
@@ -905,7 +915,7 @@ function applyRegex(text){
  });
  return text;
 }
-function parseReply(raw){
+function parseReply(raw){raw=stripMeta(raw);
  var data=null;
  var m=raw.match(/```json\s*([\s\S]*?)```/i);
  if(m){try{data=JSON.parse(m[1])}catch(e){}}
@@ -940,6 +950,23 @@ function parseReply(raw){
  return text;
 }
 
+function snapshotState(){try{return JSON.parse(JSON.stringify({day:state.day,location:state.location,city:state.city,stats:state.stats,inventory:state.inventory,characters:state.characters,memory:state.memory}))}catch(e){return null}}
+function restoreSnapshot(snap){if(!snap)return;state.day=snap.day;state.location=snap.location;state.city=snap.city;state.stats=snap.stats;state.inventory=snap.inventory;state.characters=snap.characters;state.memory=snap.memory}
+function confirmRegen(idx){
+ if(sending)return;
+ var hasAfter=idx<state.history.length-1;
+ openSheet('<h2>重新生成这一段？</h2><div class="sub" style="margin:8px 0 14px">会用上一条行动重新生成，替换这段剧情'+(hasAfter?"，并删掉它后面的剧情":"")+'，面板数值随新剧情更新。</div><button class="btn primary block" id="regenGo">重新生成</button>');
+ var go=$("regenGo");if(go)go.addEventListener("click",function(){$("detailSheet").classList.remove("on");regenerate(idx)});
+}
+function regenerate(idx){
+ if(sending||!state.history[idx]||state.history[idx].role==="user")return;
+ var snap=state.history[idx].snap||null,action="";
+ for(var i=idx-1;i>=0;i--){if(state.history[i].role==="user"){action=state.history[i].content;break}}
+ if(!action)action="（不做特别行动，让剧情自然继续推进）";
+ state.history=state.history.slice(0,idx);
+ restoreSnapshot(snap);state.choices=[];persist();renderAll();
+ sendAction(action,true);
+}
 var sending=false,lastFailedAction="";
 function sendAction(action,isRetry){
  action=String(action||"").trim();
@@ -949,12 +976,12 @@ function sendAction(action,isRetry){
  hideMsg($("gameMsg"));$("btnRetry").style.display="none";sending=true;
  $("btnSend").disabled=true;$("loadingBox").style.display="flex";
  var t0=Date.now(),chars=0,thinking=false;
- var tick=setInterval(function(){$("loadInfo").textContent=(thinking?"模型思考中… ":"AI 正在推演… ")+Math.round((Date.now()-t0)/1000)+"秒 · 已收到 "+chars+" 字"},500);
+ var tick=setInterval(function(){$("loadInfo").textContent="AI 正在推演… "+Math.round((Date.now()-t0)/1000)+"秒 · 已收到 "+chars+" 字"},500);
  $("loadInfo").textContent="AI 正在推演… 0秒 · 已收到 0 字";
  var lastH=state.history[state.history.length-1];
  if(!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
- var sys=prompts.system+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
+ var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
   .replace(/\{\{action\}\}/g,action)
   .replace(/\{\{state\}\}/g,stateText())
@@ -965,11 +992,11 @@ function sendAction(action,isRetry){
  });
  msgs.push({role:"user",content:userMsg});
  var liveIdx=state.history.length;
- pushTurn("ai","…");renderStory();
+ pushTurn("ai","…");if(state.history[liveIdx])state.history[liveIdx].snap=snapshotState();renderStory();
  var lastPaint=0;
  callChat(msgs,function(partial){
   thinking=false;chars=partial.length;
-  var txt=partial.replace(/```json[\s\S]*$/,"")||"…";
+  var txt=stripMeta(partial.replace(/```json[\s\S]*$/,""))||"…";
   state.history[liveIdx].content=txt;
   var now=Date.now();if(now-lastPaint<90)return;lastPaint=now;
   var node=document.querySelector('.turn[data-idx="'+liveIdx+'"] .story');
