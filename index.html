@@ -347,6 +347,8 @@ input:focus,select:focus,textarea:focus{border-color:#c1271b}
 <div><label>名字</label><input type="text" id="pf_name" placeholder="例如：老杰克"></div>
 <div><label>年龄</label><input type="text" id="pf_age" placeholder="例如：52岁"></div>
 <div><label>性别</label><input type="text" id="pf_gender" placeholder="男 / 女"></div>
+<div><label>种族 / 族裔</label><input type="text" id="pf_race" placeholder="例如：白人（欧裔美国人）/ 黑人 / 拉丁裔 / 亚裔"></div>
+<div><label>肤色</label><input type="text" id="pf_skinTone" placeholder="例如：白皙偏红，日晒后发古铜色"></div>
 <div><label>身高</label><input type="text" id="pf_height" placeholder="例如：178厘米"></div>
 <div><label>体重</label><input type="text" id="pf_weight" placeholder="例如：68公斤"></div>
 <div><label>家乡</label><input type="text" id="pf_hometown" placeholder="例如：俄亥俄州代顿"></div>
@@ -607,7 +609,7 @@ var DEFAULT_SYSTEM=[
 "数值要随剧情合理变化：挨饿掉饱腹、受伤掉生命、赚钱加金钱、做好事或出名加声望。金钱单位美元。",
 "每回合回复末尾附一个JSON代码块（```json ... ```），字段示例：",
 '{"day":1,"location":"洛杉矶 · 斯基德罗贫民区外围","stats":{"health":82,"hunger":55,"mind":70,"money":12.5,"fame":3},"inventory":[{"name":"帐篷","desc":"帆布帐篷"}],"characters":[{"name":"老麦克","desc":"街友，消息灵通","relation":"熟人"}],"profile":{"weight":"66公斤","healthNotes":"左膝旧伤，阴天发酸"},"choices":["去救济站排队","找零工"],"memory":"一句话更新长期记忆摘要"}',
-"stats为当前绝对值；inventory与characters只在变化时给出完整列表；profile是玩家主角的个人面板，只在身份信息变化时给出变化的字段（name名字、age年龄、gender性别、height身高、weight体重、hometown家乡、formerJob以前的工作、appearance外貌、personality性格、background背景经历、skills技能特长、healthNotes健康情况），没变化就不要写profile；choices与正文选项一致。JSON之外不要解释规则。"
+"stats为当前绝对值；inventory与characters只在变化时给出完整列表；profile是玩家主角的个人面板，只在身份信息变化时给出变化的字段（name名字、age年龄、gender性别、race种族/族裔、skinTone肤色、height身高、weight体重、hometown家乡、formerJob以前的工作、appearance外貌、personality性格、background背景经历、skills技能特长、healthNotes健康情况），没变化就不要写profile；choices与正文选项一致。JSON之外不要解释规则。"
 ].join("\n");
 var DEFAULT_TEMPLATE="【当前面板】\n{{state}}\n\n【长期记忆】\n{{memory}}\n\n【我的行动】\n{{action}}\n\n请按系统规则推进剧情，给出选项，并在末尾附JSON代码块更新面板。";
 var DEFAULT_CHEAT=[
@@ -621,8 +623,8 @@ var prompts=load(LS.prompts,null)||{system:DEFAULT_SYSTEM,template:DEFAULT_TEMPL
 var curSlot=load(LS.cur,1);
 var slots=load(LS.slots,{});
 
-var PROFILE_FIELDS=[["name","名字"],["age","年龄"],["gender","性别"],["height","身高"],["weight","体重"],["hometown","家乡"],["formerJob","以前的工作"],["appearance","外貌"],["personality","性格"],["background","背景经历"],["skills","技能特长"],["healthNotes","健康情况"]];
-function defaultProfile(){return{name:"老杰克",age:"52岁",gender:"男",height:"178厘米",weight:"68公斤",hometown:"俄亥俄州代顿",formerJob:"仓库叉车工，工厂关门后被裁",appearance:"中年男人，头发灰白，胡子拉碴，穿旧军绿外套，左眉有一道疤",personality:"话不多，肯吃苦，不爱欠人情，饿极了也留底线",background:"离婚后房子被银行收走，来洛杉矶找活没找到，住进帐篷区",skills:"会开叉车、简单修车、力气大、认路",healthNotes:"左膝有旧伤，阴天发酸；血压偏高，没钱长期吃药"}}
+var PROFILE_FIELDS=[["name","名字"],["age","年龄"],["gender","性别"],["race","种族/族裔"],["skinTone","肤色"],["height","身高"],["weight","体重"],["hometown","家乡"],["formerJob","以前的工作"],["appearance","外貌"],["personality","性格"],["background","背景经历"],["skills","技能特长"],["healthNotes","健康情况"]];
+function defaultProfile(){return{name:"老杰克",age:"52岁",gender:"男",race:"白人（欧裔美国人）",skinTone:"白皙偏红，脸和手臂常年日晒成古铜色",height:"178厘米",weight:"68公斤",hometown:"俄亥俄州代顿",formerJob:"仓库叉车工，工厂关门后被裁",appearance:"中年男人，头发灰白，胡子拉碴，穿旧军绿外套，左眉有一道疤",personality:"话不多，肯吃苦，不爱欠人情，饿极了也留底线",background:"离婚后房子被银行收走，来洛杉矶找活没找到，住进帐篷区",skills:"会开叉车、简单修车、力气大、认路",healthNotes:"左膝有旧伤，阴天发酸；血压偏高，没钱长期吃药"}}
 function ensureProfile(st){var d=defaultProfile();if(!st.profile||typeof st.profile!=="object")st.profile={};PROFILE_FIELDS.forEach(function(f){if(st.profile[f[0]]==null||st.profile[f[0]]==="")st.profile[f[0]]=d[f[0]];else st.profile[f[0]]=String(st.profile[f[0]])});return st.profile}
 function profileText(){var pr=ensureProfile(state);return PROFILE_FIELDS.map(function(f){return f[1]+"："+pr[f[0]]}).join("；")}
 function freshState(){return{profile:defaultProfile(),
@@ -717,7 +719,7 @@ function renderStory(){
 }
 function renderProfile(){var pr=ensureProfile(state);
  PROFILE_FIELDS.forEach(function(f){var el=$("pf_"+f[0]);if(el&&document.activeElement!==el)el.value=pr[f[0]]});
- var sum=$("profileSummary");if(sum)sum.innerHTML="<b>"+esc(pr.name)+"</b> · "+esc(pr.age)+" · "+esc(pr.gender)+" · "+esc(pr.height)+" · "+esc(pr.weight)+"<br>家乡："+esc(pr.hometown)+"｜以前："+esc(pr.formerJob);}
+ var sum=$("profileSummary");if(sum)sum.innerHTML="<b>"+esc(pr.name)+"</b> · "+esc(pr.age)+" · "+esc(pr.gender)+" · "+esc(pr.race)+" · "+esc(pr.skinTone)+" · "+esc(pr.height)+" · "+esc(pr.weight)+"<br>家乡："+esc(pr.hometown)+"｜以前："+esc(pr.formerJob);}
 function renderChars(){renderProfile();
  var box=$("charList");
  box.innerHTML=state.characters.length?state.characters.map(function(c,i){
@@ -1508,7 +1510,7 @@ function sendAction(action,isRetry,opts){
  var lastH=state.history[state.history.length-1];
  if(!opts.hidden&&!(isRetry&&lastH&&lastH.role==="user"&&lastH.content===action))pushTurn("user",action);
  state.choices=[];renderStory();
- var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
+ var sys=prompts.system+"\n禁止输出思考过程：不要输出推理、分析、计划或英文元叙述，只直接输出中文剧情正文、选项和末尾JSON。\n纯中文输出：剧情正文、选项、人物名、地名、街道名、机构名全部翻译成中文，不要保留英文原文。例如圣佩德罗街、联合车站救济站、百老汇大街、斯基德罗贫民区；人名音译成中文，称呼也用中文（如先生、女士）。禁止出现任何英文单词、英文字母和英文缩写（末尾面板数据块的字段名除外）；括号里也不许写英文原文，不要中英对照，例如只写“开放门救济站”，不要写“开放门（Open Door）”，只写“第七街和主街路口”，不要写英文街名缩写；淋浴券、餐券等说法也只写中文，不要附英文说法。货币写成多少美元，不要用美元符号。阿拉伯数字可以保留。输出前自查：正文和选项里只要还有英文字母，就先翻译成中文再输出。"+"\n玩家主角身份以消息里的【我的个人面板】为准，不要擅自改名字年龄等身份；身份信息在剧情中发生变化时，在末尾JSON里用profile字段只给出变化的字段（name、age、gender、race、skinTone、height、weight、hometown、formerJob、appearance、personality、background、skills、healthNotes），没变化不要写profile。"+"\nNPC禁止上帝视角、禁止OOC（脱离角色）：每个NPC只能知道自己亲眼所见、亲耳所闻、别人当面告诉他、或街头传闻里听来的事；没在场就不知道，没人告诉就不知道，不要让NPC知道玩家面板数值、背包里没露出来的东西、玩家心里想什么、作弊指令、系统规则、未来会发生什么、或其他NPC私下说的话。玩家没当面说出口的行动意图和背景，NPC一律不知道，只能凭当场观察猜测，而且可以猜错。NPC要有自己的信息盲区、误会和偏见，消息传到他耳朵里可以失真。每个NPC的性格、说话习惯、脾气、立场和底线前后必须一致，不能上一回合冷淡下一回合无缘无故掏心掏肺；态度变化必须有剧情里的具体原因。NPC要记得自己说过的话、答应过的事、欠的人情和与玩家的关系（熟人、恩人、仇人、欠债等），再次见面要接得上，不能像第一次见面，也不能前后矛盾、自己打脸却毫无察觉。NPC只按自己的身份、处境和目的说话做事，不替玩家出主意到像旁白，不说破游戏规则，不提数值、选项、回合这些游戏外的话。"+(prompts.cheatOn?("\n\n"+prompts.cheat):"");
  var userMsg=prompts.template
   .replace(/\{\{action\}\}/g,action)
   .replace(/\{\{state\}\}/g,stateText())
